@@ -92,12 +92,9 @@ let
       install -Dm755 bin/browse $out/bin/browse
       # The flake input updates browse; its own updater would reinstall into ~/.local/bin.
       # Recordings shell out to ffmpeg.
-      # The relay takes its OPENCODE_BROWSER_* from whichever browse starts it. ALLOW_FOREGROUND lets
-      # a notification click raise a waiting tab (and agents raise theirs, which the user accepted).
       wrapProgram $out/bin/browse \
         --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.ffmpeg ]} \
-        --set OPENCODE_BROWSER_AUTO_UPDATE off \
-        --set OPENCODE_BROWSER_ALLOW_FOREGROUND 1
+        --set OPENCODE_BROWSER_AUTO_UPDATE off
 
       runHook postInstall
     '';
@@ -124,7 +121,7 @@ in
   imports = [ ../speech ];
 
   # browse-npm tracks the dev channel until a stable release lists waiting handoffs in `browse tabs`
-  # (anomalyco/browse#379, merged after 0.1.5).
+  # and has `browse show` (anomalyco/browse#379, #431, both merged after 0.1.5).
   warnings = lib.optional (!lib.versionOlder browseStable "0.1.6")
     "browse ${browseStable} lists waiting handoffs: mark browse-npm in flake.nix `# npm: latest`, run flake-npm-update and remove browse-npm-latest";
 

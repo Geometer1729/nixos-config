@@ -64,9 +64,10 @@
     # (run by `just update` and `flake-update`) moves each pin to.
     opencode2-npm.url = "tarball+https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.4.1.tgz"; # npm: latest
     opencode2-npm.flake = false;
-    # The dev channel: the notifications plugin reads waiting handoffs from `browse tabs`, which stable
-    # 0.1.5 lacks (anomalyco/browse#379). modules/home/opencode warns once latest has them.
-    browse-npm.url = "tarball+https://registry.npmjs.org/@opencode/browse-linux-x64/-/browse-linux-x64-0.1.6-dev.276.tgz"; # npm: dev
+    # The dev channel: the notifications plugin reads waiting handoffs from `browse tabs` and raises them
+    # with `browse show`, which stable 0.1.5 lacks (anomalyco/browse#379, #431). modules/home/opencode
+    # warns once latest has them.
+    browse-npm.url = "tarball+https://registry.npmjs.org/@opencode/browse-linux-x64/-/browse-linux-x64-0.1.6-dev.307.tgz"; # npm: dev
     browse-npm.flake = false;
     browse-npm-latest.url = "tarball+https://registry.npmjs.org/@opencode/browse-linux-x64/-/browse-linux-x64-0.1.5.tgz"; # npm: latest
     browse-npm-latest.flake = false;

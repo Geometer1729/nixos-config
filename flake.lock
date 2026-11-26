@@ -72,13 +72,13 @@
       "flake": false,
       "locked": {
         "lastModified": 499162500,
-        "narHash": "sha256-DTY4cOkJwtjvXjBGUMV88D9L1zK3sx2IaDsFSEsgJzs=",
+        "narHash": "sha256-mUUUtwWJ6knwunederTHVYMk1dmmv9z5e0fRgjAWMfk=",
         "type": "tarball",
-        "url": "https://registry.npmjs.org/@opencode/browse-linux-x64/-/browse-linux-x64-0.1.6-dev.276.tgz"
+        "url": "https://registry.npmjs.org/@opencode/browse-linux-x64/-/browse-linux-x64-0.1.6-dev.307.tgz"
       },
       "original": {
         "type": "tarball",
-        "url": "https://registry.npmjs.org/@opencode/browse-linux-x64/-/browse-linux-x64-0.1.6-dev.276.tgz"
+        "url": "https://registry.npmjs.org/@opencode/browse-linux-x64/-/browse-linux-x64-0.1.6-dev.307.tgz"
       }
     },
     "browse-npm-latest": {
