@@ -16,7 +16,7 @@ which you never do on your own. The one exception is an obvious session link
 
 ## 1. Snapshot
 
-Collect all four in one pass:
+Collect these in one pass:
 
 - **Sessions:** `pilot_sessions` (most urgent first). Use `pilot_read_session`
   for what a session actually said before describing its result.
@@ -27,8 +27,14 @@ Collect all four in one pass:
   `<host>:<session ID>`; this machine's host is `uname -n`.
 - **Waiting:** `task rc.verbose=nothing export waiting`: things Brian waits on,
   such as his ready PRs.
+- **His plan,** under **work focus** (weekdays 9:00 to 17:00 Eastern, or he
+  asks about work): the P section of his latest update post in `#fap`. Find
+  it with `slack_search_public`, query
+  `from:<@U0A1F523448> in:<#C08TFUS2MU5>`, sorted by timestamp, newest
+  first. P items are what he said he'd do next; some carry a Linear ID such
+  as `[BRD-132]`.
 
-Done when you have all four, or have said which one failed and why.
+Done when you have each of these, or have said which one failed and why.
 
 ## 2. Link sessions
 
@@ -62,28 +68,38 @@ Sort everything into these groups, in this order:
 1. **Needs him now:** sessions waiting for an approval or an answer. Name the
    session and what it asks.
 2. **Unread results:** sessions that finished with a reply he hasn't read.
-3. **Others waiting on him:** review requests (startable tasks whose
+3. **His plan:** each P item from his latest update post that has no active
+   session. An active session belongs to the item (linked to its task, or
+   titled with its Linear ID) and is working, waiting on him, or was updated
+   today. Match an item to a task by Linear ID, else by what it describes; say
+   when a match is a guess.
+   - **Not a task yet:** flag it, and propose a task for it.
+   - **A task with no active session:** remind him to focus on it. These come
+     before anything under "Start next".
+
+   Items with an active session go under "In progress", marked as planned.
+4. **Others waiting on him:** review requests (startable tasks whose
    description starts with `Review`).
-4. **In progress:** working sessions, and in-progress tasks whose sessions are
+5. **In progress:** working sessions, and in-progress tasks whose sessions are
    idle. A linked session on this host that no longer exists means the task
    needs a new session or closing.
-5. **Start next:** the rest of startable, by urgency, minus these:
+6. **Start next:** the rest of startable, by urgency, minus these:
    - **One conf lane:** sessions in `~/conf` share one checkout, and
      `just switch` changes the whole machine. While a conf session is working
      or waiting on him, move other conf tasks to re-examine with the note
      "queue into <session>".
    - **Can't start:** a PR task needs a clone at `~/Code/work/<repo>`. If it's
      missing, move it to re-examine with that reason.
-   - **Work hours:** on weekdays from 9:00 to 17:00 Eastern, put `+@work`
-     tasks first; otherwise the rest first.
-6. **Re-examine:** tasks that need a decision about their fate, not a session:
+   - **Work focus** (step 1): put `+@work` tasks first; otherwise the rest
+     first.
+7. **Re-examine:** tasks that need a decision about their fate, not a session:
    inbox items (no `next`, `someday` or `waiting` tag), tasks created over a
    month ago (`entry`), and anything moved here above. Propose one fate each:
    tags (`+next`, `+someday`, `+agent`, a project), closing it at its source
    (merge or close the PR, close the Linear issue), or where to queue it.
 
-Done when every session and task from the snapshot is in exactly one group, or
-counted as waiting on others.
+Done when every session, task and P item from the snapshot is in exactly one
+group, or counted as waiting on others.
 
 ## 4. Report
 
@@ -93,7 +109,8 @@ counted as waiting on others.
   beats the rest. End with how many tasks are waiting on others, and the links
   you added or want to add.
 - **On a voice call:** one to three spoken sentences. Lead with what needs him
-  now, then the single best thing to start. Offer the rest rather than reading it.
+  now, then any planned item with no active session, then the single best
+  thing to start. Offer the rest rather than reading it.
 
 Name a task by its description, never its UUID. Say how many items you left
 out, if any.
@@ -107,6 +124,11 @@ out, if any.
   then call `ios_voice_watch_session` for that session.
 - **Send work to a session:** `pilot_send_message`; use delivery `queue` for the
   conf lane.
+- **Make a planned item a task:** `task add "<description>" +next +agent
+  +@work +@computer +@home`, with a project if one fits; imports carry the same
+  tags. If the item has a Linear ID, the issue isn't assigned to him or isn't
+  in Todo or In Progress, which is why it wasn't imported: propose fixing that
+  in Linear instead, so the import brings it in.
 - **Change a task:** `task rc.verbose=nothing <uuid> modify <changes>` with what
   he agreed to. Imported tasks complete when they close at their source; don't
   complete them locally, or the next import reopens them.
