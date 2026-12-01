@@ -48,6 +48,7 @@ let
           # These run on every desktop already.
           "--ignore slack"
           "--ignore discord"
+          "--ignore signal"
         ];
         Restart = "always";
         RestartSec = 10;
