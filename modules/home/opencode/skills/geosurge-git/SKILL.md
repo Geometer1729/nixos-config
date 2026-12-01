@@ -13,6 +13,12 @@ Apply these conventions in `geosurge-ai` repositories:
   them.
 - Not stricly geosurge but github has stacked prs now! If a pr is too big
   to really be reviewable suggest spliting it.
+- Before calling a pull request mergeable, count its net lines of code against
+  its base: additions minus deletions from `git diff --numstat <base>...HEAD`,
+  leaving out lockfiles and generated files. Above +200, give the `expert`
+  subagent (Fable) the PR's goal and diff and ask whether there is an easier
+  way to do it. The PR is mergeable only once you have told the user its
+  answer.
 
 If repository-specific instructions conflict with these conventions, surface
 the conflict and ask which rule applies rather than silently choosing one.
