@@ -19,7 +19,7 @@ export function settles(status: Status | undefined, at: {
   ran: boolean
   /** When the wait started. */
   started: number
-  /** When voice_send_message last sent it work. */
+  /** When pilot_send_message last sent it work. */
   sent: number | undefined
   now: number
 }): boolean {

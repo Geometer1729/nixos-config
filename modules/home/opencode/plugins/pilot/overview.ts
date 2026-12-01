@@ -1,6 +1,6 @@
 import { basename } from "node:path"
 
-// What the voice delegator needs to know about the user's other sessions, as
+// What the pilot needs to know about the user's other sessions, as
 // plain data so the formatting can be tested without a server.
 
 export type Status = "approval" | "question" | "running" | "failed" | "finished" | "interrupted" | "idle"
@@ -110,7 +110,7 @@ export function overview(all: readonly Row[], idleLimit = 8): string {
     "The user's other OpenCode sessions on this computer, most urgent first, as of their latest words.",
     "Bracketed session IDs are for tools; never read them aloud.",
     ...(shown.length ? shown.map(line) : ["- none"]),
-    ...(hidden > 0 ? [`(${hidden} more quiet sessions; voice_sessions lists or searches them.)`] : []),
+    ...(hidden > 0 ? [`(${hidden} more quiet sessions; pilot_sessions lists or searches them.)`] : []),
   ].join("\n")
 }
 

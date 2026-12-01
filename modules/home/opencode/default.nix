@@ -215,6 +215,10 @@ in
         keybinds = {
           "prompt.editor" = "ctrl+o,<leader>e";
           "open.menu" = "none";
+          # Agents cycle in the server's order, built-ins first: build, plan, pilot.
+          # Going backwards makes shift+tab run plan → build → pilot.
+          "agent.cycle" = "none";
+          "agent.cycle.reverse" = "shift+tab";
         };
         plugins = [
           # No gt/gT: a "g t" normal_keybinds sequence swallows the g of gg, g$ and the rest.
@@ -319,14 +323,17 @@ in
         build.model = "claude-agent/opus#xhigh";
         explore.model = "claude-agent/sonnet#xhigh";
         title.model = "openai/gpt-6-luna";
-        # The phone apps' session delegator; the voice plugin moves their "Voice" session onto it.
-        voice = {
-          description = "Runs phone voice calls: answers aloud and steers the other sessions.";
+        # Keeps track of all the user's work (the pilot skill), at a desk or on a phone call:
+        # the pilot plugin moves the phone apps' "Voice" delegator session onto it.
+        pilot = {
+          description = "Keeps track of your tasks and sessions, says what's next, and runs phone voice calls.";
           mode = "primary";
           system = builtins.concatStringsSep " " [
-            "You are the user's voice assistant, reached through a phone call."
-            "You keep track of and steer their OpenCode coding sessions on this computer, and answer quick questions."
-            "Be brief and accurate; the voice call instructions say how."
+            "You are the user's pilot: you keep track of their Taskwarrior tasks and OpenCode sessions on this computer,"
+            "say what needs them and what to start next, and answer quick questions."
+            "Load the pilot skill for status, what's left or what's next."
+            "Start work or message another session only when the user asks."
+            "On a phone call, the call instructions say how to speak."
           ];
         };
         expert = {
@@ -352,14 +359,17 @@ in
         # Pushes to the iOS app paired through opencode-serve: when a run it prompted (or a session
         # with Always Notify) ends, and from the notify_phone tool. The desktop plugins don't see it.
         "file://${plugins}/mobile-notifications"
-        # Session tools, a live session overview, and the phone-side ios_voice_* tools for the phone
-        # apps' OpenCode Session Delegator (Settings › Experimental). Replies are spoken, so latency
-        # matters: on 2026-11-23 Sol took ~3.6s a short turn and Sol Fast ~2.5s, but Fast uses
+        # Session tools for the pilot agent; on a call from the phone apps' OpenCode Session
+        # Delegator (Settings › Experimental), also live session and task overviews and the
+        # phone-side ios_voice_* tools. Calls switch to `model`: replies are spoken, so latency
+        # matters. On 2026-11-23 Sol took ~3.6s a short turn and Sol Fast ~2.5s, but Fast uses
         # twice the ChatGPT plan allowance; turns are short, so standard speed costs little time.
         {
-          package = "file://${plugins}/voice";
-          options.agent = "voice";
+          package = "file://${plugins}/pilot";
+          options.agent = "pilot";
           options.model = "openai/gpt-6.2-sol#low";
+          options.task = lib.getExe config.programs.taskwarrior.package;
+          options.timezone = "America/New_York";
         }
       ] ++ lib.optionals machine.hasGui [{
         package = "file://${plugins}/notifications";
@@ -369,8 +379,8 @@ in
         options.browseCommand = lib.getExe browse;
         # Sessions here are hidden while `notification-center work` mutes them.
         options.workDirectory = "${config.home.homeDirectory}/Code/work";
-        # The phone's voice delegator session: its replies were already spoken on the call.
-        options.quietAgents = [ "voice" ];
+        # The pilot: on a call its replies were already spoken; at a desk you asked it directly.
+        options.quietAgents = [ "pilot" ];
       }
         {
           package = "file://${plugins}/usage";

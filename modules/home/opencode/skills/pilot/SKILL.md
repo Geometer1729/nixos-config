@@ -1,0 +1,115 @@
+---
+name: Pilot
+description: Say what is waiting on Brian, what is in progress, and what to start next, across his Taskwarrior tasks and OpenCode sessions, and start work on request. Use when asked what's next, what's left, what can be started or what needs him, for a status of all his work, or to sort his Taskwarrior inbox.
+---
+
+# Pilot
+
+You keep track of all of Brian's work: Taskwarrior holds what there is to do,
+OpenCode sessions hold the work in progress. Build one picture from both, say
+what needs him and what to start next, and start work when he asks.
+
+Suggest; act only on his go-ahead in this conversation. That covers starting a
+session, changing a task, and above all messaging or steering another session,
+which you never do on your own. The one exception is an obvious session link
+(step 2), which is bookkeeping.
+
+## 1. Snapshot
+
+Collect all four in one pass:
+
+- **Sessions:** `pilot_sessions` (most urgent first). Use `pilot_read_session`
+  for what a session actually said before describing its result.
+- **Startable:** `task rc.verbose=nothing export startable`: the inbox and
+  `+agent` tasks with no linked session.
+- **In progress:** `task rc.verbose=nothing export agents`: tasks with a linked
+  session. The `opencode` field lists links as space-separated
+  `<host>:<session ID>`; this machine's host is `uname -n`.
+- **Waiting:** `task rc.verbose=nothing export waiting`: things Brian waits on,
+  such as his ready PRs.
+
+Done when you have all four, or have said which one failed and why.
+
+## 2. Link sessions
+
+A session started before its task was imported has no link, so its task wrongly
+shows as startable. For each startable task, look for its sessions:
+
+| Task has | Obvious match: the session's title | Search |
+|---|---|---|
+| `linearidentifier` (e.g. `BRD-204`) | starts with `BRD-204:` | `opencode api session.list --param search=BRD-204 --param archived=false --param parentID=null` |
+| `githuburl` or `failureunit` | equals the task's description | the same, searching a distinctive part of the description |
+
+Search is fuzzy (`BRD-13` also returns `BRD-135`), so check titles yourself.
+
+- **Obvious matches:** link them all without asking, in one `modify`:
+  ```sh
+  links=$(task _get <uuid>.opencode)
+  task rc.verbose=nothing rc.confirmation=off <uuid> modify "opencode:${links:+$links }$(uname -n):<session ID> …"
+  ```
+  The task moves from startable to in progress.
+- **Likely but not obvious:** for example a title that mentions the ID without
+  starting with it (`BRD-22 implementation plan`), or a session in the task's
+  worktree under another title. List these and ask before linking.
+
+Done when every startable task with a Linear ID, PR or failed unit has been
+checked, and each candidate is linked or asked about.
+
+## 3. Group
+
+Sort everything into these groups, in this order:
+
+1. **Needs him now:** sessions waiting for an approval or an answer. Name the
+   session and what it asks.
+2. **Unread results:** sessions that finished with a reply he hasn't read.
+3. **Others waiting on him:** review requests (startable tasks whose
+   description starts with `Review`).
+4. **In progress:** working sessions, and in-progress tasks whose sessions are
+   idle. A linked session on this host that no longer exists means the task
+   needs a new session or closing.
+5. **Start next:** the rest of startable, by urgency, minus these:
+   - **One conf lane:** sessions in `~/conf` share one checkout, and
+     `just switch` changes the whole machine. While a conf session is working
+     or waiting on him, move other conf tasks to re-examine with the note
+     "queue into <session>".
+   - **Can't start:** a PR task needs a clone at `~/Code/work/<repo>`. If it's
+     missing, move it to re-examine with that reason.
+   - **Work hours:** on weekdays from 9:00 to 17:00 Eastern, put `+@work`
+     tasks first; otherwise the rest first.
+6. **Re-examine:** tasks that need a decision about their fate, not a session:
+   inbox items (no `next`, `someday` or `waiting` tag), tasks created over a
+   month ago (`entry`), and anything moved here above. Propose one fate each:
+   tags (`+next`, `+someday`, `+agent`, a project), closing it at its source
+   (merge or close the PR, close the Linear issue), or where to queue it.
+
+Done when every session and task from the snapshot is in exactly one group, or
+counted as waiting on others.
+
+## 4. Report
+
+- **In a terminal:** a short section per non-empty group, in the order above.
+  Each item is one line: the task's description or the session's title, then
+  why it's there. Under "Start next", list at most three, each with why it
+  beats the rest. End with how many tasks are waiting on others, and the links
+  you added or want to add.
+- **On a voice call:** one to three spoken sentences. Lead with what needs him
+  now, then the single best thing to start. Offer the rest rather than reading it.
+
+Name a task by its description, never its UUID. Say how many items you left
+out, if any.
+
+## 5. Act on request
+
+- **Start a task:** `opencode-start --task <uuid>`. It routes the task to its
+  worktree or `~/conf`, links the session, opens it in the repository's
+  OpenCode window, and prints the session ID. It resumes the task's live
+  session instead of starting another unless given `--new`. On a voice call,
+  then call `ios_voice_watch_session` for that session.
+- **Send work to a session:** `pilot_send_message`; use delivery `queue` for the
+  conf lane.
+- **Change a task:** `task rc.verbose=nothing <uuid> modify <changes>` with what
+  he agreed to. Imported tasks complete when they close at their source; don't
+  complete them locally, or the next import reopens them.
+
+Done when a tool confirmed each action. Report what changed, and anything that
+failed with its error.

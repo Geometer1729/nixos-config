@@ -4,33 +4,37 @@ import { automaticTitle, isDelegation, parseModel, VoiceSessions } from "./deleg
 import { excerpts, type MessageLike, minutesAgo, overview, type Row, search } from "./overview.ts"
 import { client, readState, rowFor } from "./state.ts"
 import { monitor } from "./monitor.ts"
+import { readReports, taskSummary } from "./tasks.ts"
 import { settles, waitUntil } from "./wait.ts"
 
-// Gives the phone apps' OpenCode Session Delegator what their built-in delegator
-// has (session list, read, send, wait) plus a live overview of every session, and
-// the phone-side ios_voice_* tools the apps act on when a delegator session calls
-// them. The apps read those calls' inputs from the session's event stream, so the
-// tools themselves only acknowledge. ios_voice_open_session is not here: the
-// phone hosts it over client MCP during a call.
+// The pilot keeps track of the user's work: session tools (list, read, send,
+// wait) for the pilot agent and phone calls, and on a call, a live overview of
+// every session and of the user's Taskwarrior tasks. Phone calls come from the
+// phone apps' OpenCode Session Delegator, which also gets the phone-side
+// ios_voice_* tools the apps act on when a delegator session calls them. The
+// apps read those calls' inputs from the session's event stream, so the tools
+// themselves only acknowledge. ios_voice_open_session is not here: the phone
+// hosts it over client MCP during a call.
 
 const guidance = `You are running the user's live phone voice call. Their speech arrives as [Voice delta] lines, transcribed and possibly misheard; your final reply is read aloud. Answer in one to three short spoken sentences unless they ask for detail, with no Markdown, IDs, paths or code.
-You manage the user's other OpenCode sessions on this computer. Coding work happens by messaging the session that owns it with voice_send_message; do it yourself only when the user asks you to.
-- The "voice-sessions" context lists every session that is working, waiting on the user, or finished, as of the user's latest words. Answer status questions from it, call voice_sessions to search or list more, and voice_read_session for what a session actually said.
+You manage the user's other OpenCode sessions on this computer. Coding work happens by messaging the session that owns it with pilot_send_message, only when the user asks for it; do it yourself only when the user asks you to.
+- The "pilot-sessions" context lists every session that is working, waiting on the user, or finished, as of the user's latest words. Answer status questions from it, call pilot_sessions to search or list more, and pilot_read_session for what a session actually said.
+- The "pilot-tasks" context summarizes the user's Taskwarrior tasks: what can be started, what is in progress, what waits on others. Answer "what's left" and "what's next" from it. Load the pilot skill for the full picture or to start a task.
 - After sending work, or when the user wants to hear when a session finishes, call ios_voice_watch_session for it and end your turn: the phone announces its reply when it lands.
-- Call voice_wait only when you must act on a result in this turn ("when it's done, tell the other one to…"), or the user wants to know when a session needs them (an approval or question, which the phone doesn't announce). Say what you're waiting for with ios_voice_say first. If voice_wait returns because the user spoke, answer them first; wait again only if they still want it.
+- Call pilot_wait only when you must act on a result in this turn ("when it's done, tell the other one to…"), or the user wants to know when a session needs them (an approval or question, which the phone doesn't announce). Say what you're waiting for with ios_voice_say first. If pilot_wait returns because the user spoke, answer them first; wait again only if they still want it.
 - Always end your turn with a short spoken reply, even after ios_voice_say, except after a [Session update].
-- A [Session update] message is not from the user: it says another session finished or needs the user. Tell them right away with ios_voice_say in one or two short sentences, then end your turn without another reply. If it interrupted a voice_wait the user still wants, call voice_wait again after speaking.
+- A [Session update] message is not from the user: it says another session finished or needs the user. Tell them right away with ios_voice_say in one or two short sentences, then end your turn without another reply. If it interrupted a pilot_wait the user still wants, call pilot_wait again after speaking.
 - Send with delivery "queue" when the work should start after the session's current work ("when it's done, also…"); otherwise steer.
 - A session that needs approval or asked a question is blocked until the user answers it on a screen; tell them which one.
 - To put a session on the phone's screen, use the phone's open-session tool when it is available.
 - Never say something happened unless a tool confirmed it.`
 
 const phoneTools = ["ios_voice_say", "ios_voice_watch_session", "ios_voice_pin_session", "ios_voice_end_call"]
-const voiceTools = [
-  "voice_sessions", "voice_read_session", "voice_send_message", "voice_create_session", "voice_interrupt_session", "voice_wait",
+const sessionTools = [
+  "pilot_sessions", "pilot_read_session", "pilot_send_message", "pilot_create_session", "pilot_interrupt_session", "pilot_wait",
 ]
 
-const sessionID = { type: "string", description: "A session ID from the voice-sessions context or voice_sessions" }
+const sessionID = { type: "string", description: "A session ID from the pilot-sessions context or pilot_sessions" }
 
 type Input = Record<string, unknown>
 const text = (input: Input, key: string) => typeof input[key] === "string" ? (input[key] as string).trim() : ""
@@ -40,13 +44,13 @@ const integer = (input: Input, key: string, fallback: number, max: number) => {
 }
 const json = (value: unknown) => ({ content: JSON.stringify(value) })
 
-const report = (error: unknown) => console.error("OpenCode voice:", error)
+const report = (error: unknown) => console.error("OpenCode pilot:", error)
 
 function bounded<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
   return Promise.race([promise, new Promise<undefined>((resolve) => setTimeout(resolve, ms))])
 }
 
-/** When voice_send_message last sent each session work, so a wait right after can tell its result apart. */
+/** When pilot_send_message last sent each session work, so a wait right after can tell its result apart. */
 const sent = new Map<string, number>()
 
 const describe = (row: Row, now: number) => ({
@@ -60,13 +64,14 @@ const describe = (row: Row, now: number) => ({
 })
 
 export default Plugin.define({
-  id: "local.voice",
+  id: "local.pilot",
   async setup(ctx) {
     const agent = typeof ctx.options.agent === "string" ? ctx.options.agent : undefined
     const model = parseModel(ctx.options.model)
+    const task = typeof ctx.options.task === "string" ? ctx.options.task : undefined
+    const timeZone = typeof ctx.options.timezone === "string" ? ctx.options.timezone : "UTC"
     const voiceSessions = new VoiceSessions()
     const announced = new Map<string, string>()
-    const isVoice = (id: string, current: string) => current === agent || voiceSessions.has(id)
 
     const latestReply = async (id: string, signal: AbortSignal) => {
       const api = await client()
@@ -75,8 +80,8 @@ export default Plugin.define({
     }
 
     // Automatic mode creates a plain "Voice" session with the server's default
-    // agent and model; move it to the voice agent once. A picked or viewed
-    // session keeps its own agent and model.
+    // agent and model; move it to the pilot agent and the call's model once. A
+    // picked or viewed session keeps its own agent and model.
     const adopt = async (id: string) => {
       if (!agent) return
       const session = await ctx.session.get({ sessionID: id })
@@ -85,15 +90,21 @@ export default Plugin.define({
       if (model) await ctx.session.switchModel({ sessionID: id, model })
     }
 
-    // The overview rides on a session instruction entry, so a change is announced
+    // Each overview rides on a session instruction entry, so a change is announced
     // at the turn's first step instead of rewriting the cached prompt every call.
-    const announce = async (id: string) => {
-      const api = await client()
-      const state = await readState(api, AbortSignal.timeout(4000), { limit: 25 })
-      const value = overview(state.rows.filter((row) => row.id !== id))
-      if (announced.get(id) === value) return
-      await ctx.session.instructions.entry.put({ sessionID: id, key: "voice-sessions", value })
-      announced.set(id, value)
+    const put = async (id: string, key: string, value: string) => {
+      if (announced.get(`${id} ${key}`) === value) return
+      await ctx.session.instructions.entry.put({ sessionID: id, key, value })
+      announced.set(`${id} ${key}`, value)
+    }
+    const announceSessions = async (id: string) => {
+      const state = await readState(await client(), AbortSignal.timeout(4000), { limit: 25 })
+      await put(id, "pilot-sessions", overview(state.rows.filter((row) => row.id !== id)))
+    }
+    const announceTasks = async (id: string) => {
+      if (!task) return
+      const reports = await readReports(task, AbortSignal.timeout(4000))
+      await put(id, "pilot-tasks", taskSummary(reports, Date.now(), timeZone))
     }
 
     await ctx.session.hook("prompt", async (event) => {
@@ -101,15 +112,22 @@ export default Plugin.define({
       voiceSessions.mark(event.sessionID)
       monitor().heard(event.sessionID)
       // Admission waits for these; a slow server must not hold the user's words.
-      await bounded(Promise.all([adopt(event.sessionID).catch(report), announce(event.sessionID).catch(report)]), 3000)
+      await bounded(Promise.all([
+        adopt(event.sessionID).catch(report),
+        announceSessions(event.sessionID).catch(report),
+        announceTasks(event.sessionID).catch(report),
+      ]), 3000)
     })
 
+    // A call gets the call guidance and every tool. The pilot agent elsewhere
+    // (a desktop pilot session) gets the session tools; others get none.
     await ctx.session.hook("context", (event) => {
-      if (isVoice(event.sessionID, event.agent)) {
+      if (voiceSessions.has(event.sessionID)) {
         event.system.push({ type: "text", text: guidance })
         return
       }
-      for (const name of [...phoneTools, ...voiceTools]) delete event.tools[name]
+      for (const name of phoneTools) delete event.tools[name]
+      if (event.agent !== agent) for (const name of sessionTools) delete event.tools[name]
     })
 
     await ctx.tool.transform((tools) => {
@@ -169,7 +187,7 @@ export default Plugin.define({
       })
 
       add({
-        name: "voice_sessions",
+        name: "pilot_sessions",
         description: "List the user's OpenCode sessions, most urgent first (needs approval, question, working, failed, finished), or search them by words from the title or project, forgiving word order and mishearings.",
         input: {
           type: "object",
@@ -192,7 +210,7 @@ export default Plugin.define({
       })
 
       add({
-        name: "voice_read_session",
+        name: "pilot_read_session",
         description: "Read what a session said recently and whether it is working or waiting on the user. Messages are text excerpts, oldest first.",
         input: {
           type: "object",
@@ -217,8 +235,8 @@ export default Plugin.define({
       })
 
       add({
-        name: "voice_send_message",
-        description: "Send the user's request to another session, whose agent does the work. Steer (default) reaches it at its next step; queue runs after its current work. Then call ios_voice_watch_session for it.",
+        name: "pilot_send_message",
+        description: "Send the user's request to another session, whose agent does the work. Only when the user asked for it. Steer (default) reaches it at its next step; queue runs after its current work. On a call, then call ios_voice_watch_session for it.",
         input: {
           type: "object",
           properties: {
@@ -239,19 +257,22 @@ export default Plugin.define({
             await api.session.background({ sessionID: id }, { signal: AbortSignal.any([context.signal, AbortSignal.timeout(1500)]) })
               .catch(() => undefined)
           }
+          const call = voiceSessions.has(context.sessionID)
           await api.session.prompt({
             sessionID: id,
             delivery,
-            text: `${text(input, "text")}\n\n(Relayed from the user's voice call: lead your reply with one or two plain sentences that can be read aloud.)`,
+            text: call
+              ? `${text(input, "text")}\n\n(Relayed from the user's voice call: lead your reply with one or two plain sentences that can be read aloud.)`
+              : text(input, "text"),
           }, { signal: context.signal })
           sent.set(id, Date.now())
-          return { content: `Sent (${delivery}). Call ios_voice_watch_session for ${id} so the phone announces the reply.` }
+          return { content: call ? `Sent (${delivery}). Call ios_voice_watch_session for ${id} so the phone announces the reply.` : `Sent (${delivery}).` }
         },
       })
 
       add({
-        name: "voice_create_session",
-        description: "Start a new session in a project directory on this computer, optionally with its first request. Use voice_sessions to find a project's directory.",
+        name: "pilot_create_session",
+        description: "Start a new session in a project directory on this computer, optionally with its first request. Use pilot_sessions to find a project's directory.",
         input: {
           type: "object",
           properties: {
@@ -285,7 +306,7 @@ export default Plugin.define({
       })
 
       add({
-        name: "voice_interrupt_session",
+        name: "pilot_interrupt_session",
         description: "Stop a session's current work.",
         input: {
           type: "object",
@@ -301,8 +322,8 @@ export default Plugin.define({
       })
 
       add({
-        name: "voice_wait",
-        description: "Wait until one of the given sessions finishes, fails, or needs the user (approval or a question), then return their status and latest reply. Returns early when the user speaks again. Only when the user asked to wait or to chain work; otherwise use ios_voice_watch_session.",
+        name: "pilot_wait",
+        description: "Wait until one of the given sessions finishes, fails, or needs the user (approval or a question), then return their status and latest reply. Returns early when the user speaks again. Only when the user asked to wait or to chain work; on a call, otherwise use ios_voice_watch_session.",
         input: {
           type: "object",
           properties: {
@@ -369,7 +390,7 @@ export default Plugin.define({
           const reasons = {
             result: "a session changed",
             user_spoke: "the user spoke; answer them, and wait again only if they still want it",
-            update: "a [Session update] about another session arrived; speak it, then call voice_wait again",
+            update: "a [Session update] about another session arrived; speak it, then call pilot_wait again",
             timeout: "timed out; the sessions are still working",
           }
           return json({

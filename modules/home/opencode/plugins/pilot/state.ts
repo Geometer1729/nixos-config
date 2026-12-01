@@ -18,7 +18,7 @@ export function client(): Promise<OpenCodeClient> {
     const headers = Service.headers({ url: endpoint.url, ...(endpoint.auth ? { auth: endpoint.auth } : {}) })
     const made = OpenCode.make({ baseUrl: endpoint.url, headers: headers ?? {} })
     const info = await made.server.info({ signal: AbortSignal.timeout(5000) })
-    if (info.pid !== process.pid) throw new Error("Voice tools only work on the shared OpenCode service")
+    if (info.pid !== process.pid) throw new Error("Pilot tools only work on the shared OpenCode service")
     return made
   })()
   shared.catch(() => { shared = undefined })

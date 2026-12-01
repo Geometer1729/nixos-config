@@ -18,7 +18,7 @@ const fallbackCallMs = 10 * 60_000
 /** Let a burst of events settle, and the TUI mark a session viewed, before comparing. */
 const settleMs = 3000
 
-const report = (error: unknown) => console.error("OpenCode voice monitor:", error)
+const report = (error: unknown) => console.error("OpenCode pilot monitor:", error)
 
 /** Rows worth interrupting the call for, compared with the previous check. */
 export function changes(
@@ -56,7 +56,7 @@ export class Monitor {
   private baseline: { statuses: Map<string, Status>; at: number } | undefined
   /** Sessions the phone will announce itself (ios_voice_watch_session), until their next result. */
   private readonly watched = new Set<string>()
-  /** Sessions a voice_wait is on: the wait reports them. */
+  /** Sessions a pilot_wait is on: the wait reports them. */
   private readonly waiting = new Map<string, number>()
   private phoneListed = false
   private timer: ReturnType<typeof setTimeout> | undefined
@@ -130,7 +130,7 @@ export class Monitor {
       api.mcp.list({ location: { directory: location.directory } }, { signal }).catch(() => undefined)))
     const phone = lists.some((list) =>
       list?.data.some((server) => phoneServers.has(server.name) && server.status.status === "connected"))
-    if (phone && !this.phoneListed) console.error("OpenCode voice monitor: the phone's tools show a live call")
+    if (phone && !this.phoneListed) console.error("OpenCode pilot monitor: the phone's tools show a live call")
     this.phoneListed ||= phone
     if (this.phoneListed) return phone
     return heardAt > this.ended && Date.now() - heardAt < fallbackCallMs
@@ -166,7 +166,7 @@ export class Monitor {
         .catch(() => undefined)
       return page && excerpts(page.data as unknown as MessageLike[], 300).find((text) => !text.startsWith("Agent: (no text)"))
     }))
-    // Steered: a queued update would wait out a running voice_wait, which ends on
+    // Steered: a queued update would wait out a running pilot_wait, which ends on
     // its arrival so the next step reads it. Resumed, so an idle session wakes.
     await api.session.synthetic({
       sessionID: voice.sessionID,

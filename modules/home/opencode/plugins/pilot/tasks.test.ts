@@ -1,0 +1,41 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+
+import { parseTime, taskSummary, workHours } from "./tasks.ts"
+
+const zone = "America/New_York"
+// Tuesday 2026-12-01, 15:00 in New York.
+const tuesday = Date.UTC(2026, 11, 1, 20, 0, 0)
+// Saturday 2026-12-05, 15:00 in New York.
+const saturday = Date.UTC(2026, 11, 5, 20, 0, 0)
+
+test("Taskwarrior times parse as UTC", () => {
+  assert.equal(parseTime("20261201T200000Z"), tuesday)
+  assert.equal(parseTime("yesterday"), undefined)
+})
+
+test("work hours are weekdays from 9 to 17 in the user's zone", () => {
+  assert.equal(workHours(tuesday, zone), true)
+  assert.equal(workHours(saturday, zone), false)
+  assert.equal(workHours(Date.UTC(2026, 11, 1, 22, 30), zone), false) // 17:30
+  assert.equal(workHours(Date.UTC(2026, 11, 1, 14, 0), zone), true) // 9:00
+})
+
+test("the summary leads with fresh startable work, work first during work hours, and counts the rest", () => {
+  const reports = {
+    startable: [
+      { description: "Move Steam", project: "WorkCenter", urgency: 15, entry: "20261116T000000Z" },
+      { description: "BRD-204: Log the probe header", project: "bot_verification", tags: ["@work"], urgency: 7, entry: "20261201T190000Z" },
+      { description: "geomancer#614: old PR", tags: ["@work"], urgency: 9, entry: "20260101T000000Z" },
+    ],
+    agents: [{ description: "BRD-22: Meta", tags: ["@work"] }],
+    waiting: [{ description: "A ready PR" }, { description: "Another" }],
+  }
+  const weekday = taskSummary(reports, tuesday, zone)
+  assert.match(weekday, /Startable, no session yet: 2\. First \(work hours: work first\): "BRD-204: Log the probe header" \(bot_verification, work\); "Move Steam" \(WorkCenter\)\./)
+  assert.match(weekday, /In progress, with a session: 1\. "BRD-22: Meta" \(work\)\./)
+  assert.match(weekday, /Waiting on others: 2\./)
+  assert.match(weekday, /Over a month old, to re-examine rather than start: 1\./)
+  assert.match(taskSummary(reports, saturday, zone), /First: "Move Steam" \(WorkCenter\); "BRD-204/)
+  assert.match(taskSummary({ startable: [], agents: [], waiting: [] }, tuesday, zone), /Startable, no session yet: 0\.\n/)
+})
