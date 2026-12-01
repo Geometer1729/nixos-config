@@ -7,6 +7,7 @@ export interface Playback {
 
 // A message being made ready to play, from the moment it arrives.
 export interface Clip {
+  // Can be called again once the last playback is done or stopped.
   play(): Playback
   // Frees what it holds; called once, whether or not it played.
   discard(): void
@@ -18,10 +19,16 @@ interface Playing {
   playback: Playback
 }
 
+// How many sessions keep their last heard message for replay.
+const replayable = 20
+
 // Holds each session's messages until the user views that session, and plays
-// them only while it stays viewed. Leaving it or stopping drops what is left.
+// them only while it stays viewed. Leaving it or stopping drops what is left,
+// but the message that played last in each session can be replayed.
 export class Speaker {
   private readonly pending = new Map<string, Clip[]>()
+  // Oldest first: re-inserting a session moves it to the end.
+  private readonly last = new Map<string, Clip>()
   // The TUI in the focused terminal and the session it shows.
   private viewer: { client: string; sessionID: string } | undefined
   private current: Playing | undefined
@@ -62,11 +69,26 @@ export class Speaker {
     if (current) this.drop(current.sessionID)
   }
 
+  // Plays the viewed session's last message again from the start; one playing
+  // now restarts. Its waiting messages follow. False if it has none.
+  replay(sessionID: string): boolean {
+    if (this.viewer?.sessionID !== sessionID) return false
+    // Only the viewed session plays, so this keeps its message as the last.
+    this.cut()
+    const clip = this.last.get(sessionID)
+    if (clip === undefined) return false
+    this.last.delete(sessionID)
+    this.start(sessionID, clip)
+    return true
+  }
+
   // Stops and drops every session's messages.
   close(): void {
     this.viewer = undefined
     this.cut()
     for (const sessionID of [...this.pending.keys()]) this.drop(sessionID)
+    for (const clip of this.last.values()) clip.discard()
+    this.last.clear()
   }
 
   private set(current: Playing | undefined): void {
@@ -79,8 +101,20 @@ export class Speaker {
     if (!current) return undefined
     this.set(undefined)
     current.playback.stop()
-    current.clip.discard()
+    this.keep(current.sessionID, current.clip)
     return current
+  }
+
+  // Keeps a message that was heard, in full or in part, for replay.
+  private keep(sessionID: string, clip: Clip): void {
+    this.last.get(sessionID)?.discard()
+    this.last.delete(sessionID)
+    this.last.set(sessionID, clip)
+    for (const [oldest, old] of this.last) {
+      if (this.last.size <= replayable) break
+      old.discard()
+      this.last.delete(oldest)
+    }
   }
 
   private drop(sessionID: string): void {
@@ -95,12 +129,16 @@ export class Speaker {
     const clip = queue?.shift()
     if (clip === undefined) return
     if (queue!.length === 0) this.pending.delete(sessionID)
+    this.start(sessionID, clip)
+  }
+
+  private start(sessionID: string, clip: Clip): void {
     const playback = clip.play()
     this.set({ sessionID, clip, playback })
     void playback.done.then(() => {
       if (this.current?.playback !== playback) return
       this.set(undefined)
-      clip.discard()
+      this.keep(sessionID, clip)
       this.next()
     })
   }

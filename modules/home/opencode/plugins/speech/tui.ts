@@ -4,12 +4,13 @@ import { execFile } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { createEffect, createSignal, untrack } from "solid-js"
 
-import { type Speaking, Speech } from "./rpc.ts"
+import { type Replayed, type Speaking, Speech } from "./rpc.ts"
 
 const report = (error: unknown) => console.error("OpenCode speech:", error)
 
 // The server plays the speech; this tells it which session is on screen while
-// the terminal has focus, and stops the speech on Escape.
+// the terminal has focus, stops the speech on Escape, and replays the session's
+// last message on <leader>p.
 export default Plugin.define({
   id: "local.speech.tui",
   setup(context) {
@@ -81,6 +82,25 @@ export default Plugin.define({
           run: () => {
             setSpeaking(undefined)
             void speech().stop({}).catch(report)
+          },
+        }, {
+          id: "speech.replay",
+          title: "Replay last speech",
+          description: "Play this session's last spoken message again",
+          bind: "<leader>p",
+          palette: true,
+          enabled: () => session() !== undefined,
+          run: () => {
+            const sessionID = session()
+            if (sessionID === undefined) return
+            // After any view report on its way, which the server needs to play it.
+            void reports
+              .then(() => speech().replay({ sessionID }))
+              .then((output) => {
+                if ((output as Replayed).replayed) return
+                context.ui.toast.show({ message: "No speech to replay here", variant: "info" })
+              })
+              .catch(report)
           },
         }],
       }))

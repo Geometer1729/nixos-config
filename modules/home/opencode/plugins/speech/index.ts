@@ -4,7 +4,7 @@ import { join } from "node:path"
 
 import { Plugin } from "@opencode/plugin"
 
-import { type Mode, Speech, type View } from "./rpc.ts"
+import { type Mode, type Replay, Speech, type View } from "./rpc.ts"
 import { Speaker } from "./speaker.ts"
 import { type Commands, prepare } from "./voice.ts"
 
@@ -76,6 +76,10 @@ export default Plugin.define({
       stop: async () => {
         speaker().stop()
         return {}
+      },
+      replay: async (input) => {
+        const { sessionID } = input as Replay
+        return { replayed: speaker().replay(sessionID) }
       },
     })
     const emit = (sessionID: string | undefined) => {

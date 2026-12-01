@@ -15,6 +15,14 @@ export interface View {
   sessionID?: string
 }
 
+export interface Replay {
+  sessionID: string
+}
+
+export interface Replayed {
+  replayed: boolean
+}
+
 const empty = { type: "object", additionalProperties: false } as const
 
 // The server queues, synthesizes, and plays each message; each TUI reports the
@@ -37,6 +45,21 @@ export const Speech = Rpc.define({
     },
     // Stops the message playing and drops the rest of its session's.
     stop: { input: empty, output: empty },
+    // Plays the last message heard in a session again, if it is the one viewed.
+    replay: {
+      input: {
+        type: "object",
+        properties: { sessionID: { type: "string" } },
+        required: ["sessionID"],
+        additionalProperties: false,
+      },
+      output: {
+        type: "object",
+        properties: { replayed: { type: "boolean" } },
+        required: ["replayed"],
+        additionalProperties: false,
+      },
+    },
   },
   events: {
     // A message arrived. TUIs report their view again, in case the server lost it.

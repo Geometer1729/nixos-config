@@ -107,24 +107,31 @@ test("replace keeps only the newest waiting message", () => {
 })
 
 test("queue plays every waiting message in order", async () => {
-  const { speaker, played, discarded, finish } = fixture()
+  const { speaker, played, finish } = fixture()
   speaker.add("a", "one", "queue")
   speaker.add("a", "two", "queue")
   speaker.view("t", "a")
   await finish()
   assert.deepEqual(played, ["one", "two"])
-  assert.deepEqual(discarded, ["one"])
+})
+
+test("frees a heard message once the next one is heard", async () => {
+  const { speaker, discarded, finish } = fixture()
+  speaker.add("a", "one", "queue")
+  speaker.add("a", "two", "queue")
+  speaker.view("t", "a")
   await finish()
-  assert.deepEqual(discarded, ["one", "two"])
+  assert.deepEqual(discarded, [])
+  await finish()
+  assert.deepEqual(discarded, ["one"])
 })
 
 test("replace cuts off the session's current message", () => {
-  const { speaker, played, stopped, discarded } = fixture()
+  const { speaker, played, stopped } = fixture()
   speaker.view("t", "a")
   speaker.add("a", "starting", "replace")
   speaker.add("a", "failed", "replace")
   assert.deepEqual(stopped, ["starting"])
-  assert.deepEqual(discarded, ["starting"])
   assert.deepEqual(played, ["starting", "failed"])
 })
 
@@ -135,7 +142,7 @@ test("leaving the session stops it and drops the rest", async () => {
   speaker.add("a", "two", "queue")
   speaker.view("t", undefined)
   assert.deepEqual(stopped, ["one"])
-  assert.deepEqual(discarded, ["one", "two"])
+  assert.deepEqual(discarded, ["two"])
   await tick()
   speaker.view("t", "a")
   assert.deepEqual(played, ["one"])
@@ -148,9 +155,80 @@ test("stop drops the rest but later messages still play", async () => {
   speaker.add("a", "two", "queue")
   speaker.stop()
   await tick()
-  assert.deepEqual(discarded, ["one", "two"])
+  assert.deepEqual(discarded, ["two"])
   speaker.add("a", "three", "queue")
   assert.deepEqual(played, ["one", "three"])
+})
+
+test("replays the last message heard, as often as asked", async () => {
+  const { speaker, played, discarded, finish } = fixture()
+  speaker.view("t", "a")
+  speaker.add("a", "done", "replace")
+  await finish()
+  assert.equal(speaker.replay("a"), true)
+  await finish()
+  assert.equal(speaker.replay("a"), true)
+  assert.deepEqual(played, ["done", "done", "done"])
+  assert.deepEqual(discarded, [])
+})
+
+test("replays a message cut off by stop, but not the dropped rest", async () => {
+  const { speaker, played, discarded, tick, finish } = fixture()
+  speaker.view("t", "a")
+  speaker.add("a", "one", "queue")
+  speaker.add("a", "two", "queue")
+  speaker.stop()
+  await tick()
+  assert.equal(speaker.replay("a"), true)
+  await finish()
+  assert.deepEqual(played, ["one", "one"])
+  assert.deepEqual(discarded, ["two"])
+})
+
+test("replays a session's message only while it is viewed", async () => {
+  const { speaker, played, tick } = fixture()
+  speaker.view("t", "a")
+  speaker.add("a", "for a", "replace")
+  speaker.view("t", "b")
+  await tick()
+  assert.equal(speaker.replay("a"), false)
+  speaker.view("t", "a")
+  assert.deepEqual(played, ["for a"])
+  assert.equal(speaker.replay("a"), true)
+  assert.deepEqual(played, ["for a", "for a"])
+})
+
+test("replay restarts the message playing, then the rest follow", async () => {
+  const { speaker, played, stopped, finish } = fixture()
+  speaker.view("t", "a")
+  speaker.add("a", "one", "queue")
+  speaker.add("a", "two", "queue")
+  assert.equal(speaker.replay("a"), true)
+  assert.deepEqual(stopped, ["one"])
+  await finish()
+  assert.deepEqual(played, ["one", "one", "two"])
+})
+
+test("nothing to replay in a session that has not spoken", () => {
+  const { speaker, played } = fixture()
+  speaker.view("t", "a")
+  speaker.add("b", "for b", "replace")
+  assert.equal(speaker.replay("a"), false)
+  assert.deepEqual(played, [])
+})
+
+test("keeps the last message of only the 20 most recently heard sessions", async () => {
+  const { speaker, discarded, finish } = fixture()
+  for (let i = 0; i <= 20; i++) {
+    speaker.view("t", `s${i}`)
+    speaker.add(`s${i}`, `for s${i}`, "replace")
+    await finish()
+  }
+  assert.deepEqual(discarded, ["for s0"])
+  speaker.view("t", "s0")
+  assert.equal(speaker.replay("s0"), false)
+  speaker.view("t", "s1")
+  assert.equal(speaker.replay("s1"), true)
 })
 
 test("switching sessions plays the newly viewed one", () => {
