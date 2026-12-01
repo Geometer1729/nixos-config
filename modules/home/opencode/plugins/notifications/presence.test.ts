@@ -118,8 +118,8 @@ test("a session no TUI has open goes to the TUI in its directory, and the reques
     return JSON.parse(reply)
   }
   try {
-    conf.update(["ses_open"], "%1", "/home/me/conf")
-    other.update([], "%2", "/home/me/wt")
+    conf.update(["ses_open"], "%1", { directory: "/home/me/conf" })
+    other.update([], "%2", { directory: "/home/me/wt" })
     await until(() => server.sessions().size === 1)
     assert.equal(await request({ session: "ses_new", directory: "/home/me/conf" }), true)
     await until(() => focused.length === 1)
@@ -132,6 +132,46 @@ test("a session no TUI has open goes to the TUI in its directory, and the reques
   } finally {
     await conf.close()
     await other.close()
+    await server.close()
+    await rm(directory, { recursive: true })
+  }
+})
+
+test("a session no TUI has open prefers the TUI at its repository root, then any TUI of its project", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "oc-presence-"))
+  const path = join(directory, "server.sock")
+  const server = await presenceServer(path, () => undefined)
+  const toWorktree: string[] = []
+  const toRoot: string[] = []
+  const worktree = presenceClient(async () => path, (id) => toWorktree.push(id))
+  let root: ReturnType<typeof presenceClient> | undefined
+  const request = async (message: unknown) => {
+    const socket = createConnection(path)
+    let reply = ""
+    socket.setEncoding("utf8")
+    socket.on("data", (chunk) => { reply += chunk })
+    socket.end(JSON.stringify(message) + "\n")
+    await once(socket, "close")
+    return JSON.parse(reply)
+  }
+  try {
+    // The worktree's TUI registers first, so only the directory makes the root win.
+    worktree.update(["ses_wt"], "%1", { directory: "/repo-wt", project: "prj_repo" })
+    await until(() => server.sessions().size === 1)
+    root = presenceClient(async () => path, (id) => toRoot.push(id))
+    root.update(["ses_root"], "%2", { directory: "/repo", project: "prj_repo" })
+    await until(() => server.sessions().size === 2)
+    assert.equal(await request({ session: "ses_new", directory: "/repo", project: "prj_repo" }), true)
+    await until(() => toRoot.length === 1)
+    await root.close()
+    await until(() => server.sessions().size === 1)
+    assert.equal(await request({ session: "ses_next", directory: "/repo", project: "prj_repo" }), true)
+    await until(() => toWorktree.length === 1)
+    assert.deepEqual([toRoot, toWorktree], [["ses_new"], ["ses_next"]])
+    assert.equal(await request({ session: "ses_other", directory: "/other", project: "prj_other" }), false)
+  } finally {
+    await worktree.close()
+    await root?.close()
     await server.close()
     await rm(directory, { recursive: true })
   }

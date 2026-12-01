@@ -14,6 +14,11 @@ let
   restoreTerminals = config.scripts.tmux.packages.restore-terminals;
   restoreCommands = config.scripts.tmux.packages.restore-commands;
   tmuxKeys = config.scripts.tmux.packages.tmux-keys;
+  tmuxSessionName = config.scripts.tmux.packages.tmux-session-name;
+  # The focused tab's directory of an OpenCode TUI in the current window, which
+  # its tmux-dir plugin keeps in its pane's @opencode_dir: the active pane's own,
+  # else any pane's.
+  tabDir = "#{?@opencode_dir,#{@opencode_dir},#{P:#{@opencode_dir}}}";
   saveTmux = pkgs.writeShellApplication {
     name = "save-tmux";
     runtimeInputs = with pkgs; [
@@ -77,7 +82,7 @@ in
             # same list syntax, plus resurrect's default programs.
             set -g @resurrect-processes 'false'
             set -g @restore-processes '\
-              "~opencode2->opencode2 --continue" \
+              "~(^|/)opencode( |$)->opencode --continue" \
               "~lazygit->lazygit" \
               "~nvim->env NVIM_AUTO_RESTORE=1 nvim" \
               "~ghc.*--interactive->ghci" \
@@ -112,14 +117,17 @@ in
         # Kill detached, numbered sessions that are a single idle shell pane in $HOME.
         bind -N "Kill idle orphan sessions" X run-shell '${config.scripts.tmux.packages.prune-orphans}/bin/prune-orphans'
 
-        # better splits
+        # In a window showing an OpenCode TUI, new panes, windows and popups open
+        # in the directory of its focused tab. Elsewhere they behave as tmux's defaults.
         unbind %
-        bind -N "Split pane below" h split-window -v
+        bind -N "Split pane below" h if -F "${tabDir}" "split-window -v -c '${tabDir}'" "split-window -v"
         unbind '"'
-        bind -N "Split pane right" v split-window -h
+        bind -N "Split pane right" v if -F "${tabDir}" "split-window -h -c '${tabDir}'" "split-window -h"
+        bind -N "Create a new window" c if -F "${tabDir}" "new-window -c '${tabDir}'" "new-window"
 
-        bind -N "Open lazygit" g popup -h 90% -w 90% 'EDITOR=nvim lazygit'
-        bind -N "Name session after current directory" a rename-session "#{b:pane_current_path}"
+        bind -N "Open lazygit" g if -F "${tabDir}" "popup -h 90% -w 90% -d '${tabDir}' 'EDITOR=nvim lazygit'" "popup -h 90% -w 90% 'EDITOR=nvim lazygit'"
+        # Worktrees share their repository's session (see tmux-session-name).
+        bind -N "Name session after current repository" a run-shell '${lib.getExe config.programs.tmux.package} rename-session -- "$(${lib.getExe tmuxSessionName} "#{pane_current_path}")"'
         set-hook -g session-renamed 'attach-session -c "#{pane_current_path}"'
 
         set-option -g @tmux-autoreload-configs '${config.home.homeDirectory}/.config/tmux/tmux.conf'

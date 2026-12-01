@@ -13,8 +13,8 @@ let
     })
     entrypoints
   ++ plugins.npmEntrypoints));
-  opencode = lib.findFirst (package: (package.pname or "") == "opencode2")
-    (throw "OpenCode plugin load check requires the deployed opencode2 package")
+  opencode = lib.findFirst (package: (package.pname or "") == "opencode")
+    (throw "OpenCode plugin load check requires the deployed opencode package")
     home.home.packages;
 in
 pkgs.runCommand "opencode-plugin-load"
@@ -42,13 +42,13 @@ pkgs.runCommand "opencode-plugin-load"
       .update = "disable"
     ' ${home.xdg.configFile."opencode/opencode.json".source} > "$XDG_CONFIG_HOME/opencode/opencode.json"
     cd "$TMPDIR/project"
-    trap 'opencode2 service stop >/dev/null 2>&1 || true' EXIT
+    trap 'opencode service stop >/dev/null 2>&1 || true' EXIT
     # V2 loads plugins asynchronously; wait for the probe and the complete
     # active inventory rather than treating an empty initial list as ready.
     # Only server plugins this host registers are expected in the inventory.
     ready=false
     for attempt in $(seq 1 100); do
-      opencode2 api get /api/plugin > "$TMPDIR/plugins.json"
+      opencode api get /api/plugin > "$TMPDIR/plugins.json"
       if test -f "$OPENCODE_CHECK_EXPECTED" &&
         jq -e --slurpfile expected "$OPENCODE_CHECK_EXPECTED" \
           --slurpfile config "$XDG_CONFIG_HOME/opencode/opencode.json" \

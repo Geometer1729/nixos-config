@@ -25,10 +25,10 @@ let
     runtimeInputs = with pkgs; [ coreutils hyprland jq procps tmux ];
     text = builtins.readFile ./focus.sh;
   };
-  opencode2 = pkgs.stdenv.mkDerivation {
-    pname = "opencode2";
-    version = npmVersion inputs.opencode2-npm;
-    src = inputs.opencode2-npm;
+  opencode = pkgs.stdenv.mkDerivation {
+    pname = "opencode";
+    version = npmVersion inputs.opencode-npm;
+    src = inputs.opencode-npm;
 
     nativeBuildInputs = [ pkgs.makeWrapper ];
     dontBuild = true;
@@ -36,7 +36,7 @@ let
     installPhase = ''
       runHook preInstall
 
-      install -Dm755 bin/opencode $out/bin/opencode2
+      install -Dm755 bin/opencode $out/bin/opencode
       # Bun extracts native libraries at runtime, where a build-time rpath can't
       # reach them: OpenTUI dlopens libwayland-client.so.0 for host clipboard reads,
       # and the @parcel/watcher addon needs libstdc++ (without it directory watches
@@ -45,10 +45,10 @@ let
       # hands NIX_LD_LIBRARY_PATH to ld.so as LD_LIBRARY_PATH, then hides it again
       # before main, so children don't inherit it: an older libstdc++ there broke
       # hyprctl, which links a newer one.
-      patchelf --set-interpreter ${pkgs.nix-ld}/libexec/nix-ld $out/bin/opencode2
+      patchelf --set-interpreter ${pkgs.nix-ld}/libexec/nix-ld $out/bin/opencode
       # OpenTUI disables OSC 8 links under tmux, so wrapped URLs only open their
       # clicked row; tmux forwards them via the hyperlinks terminal feature.
-      wrapProgram $out/bin/opencode2 \
+      wrapProgram $out/bin/opencode \
         --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.ripgrep ]} \
         --set NIX_LD ${pkgs.stdenv.cc.bintools.dynamicLinker} \
         --prefix NIX_LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath [ pkgs.wayland pkgs.stdenv.cc.cc.lib ]} \
@@ -63,18 +63,12 @@ let
     '';
 
     meta = {
-      description = "OpenCode v2";
+      description = "OpenCode";
       homepage = "https://github.com/anomalyco/opencode/tree/v2";
       license = pkgs.lib.licenses.mit;
-      mainProgram = "opencode2";
+      mainProgram = "opencode";
       platforms = [ "x86_64-linux" ];
     };
-  };
-  opencode = pkgs.writeShellApplication {
-    name = "opencode";
-    text = ''
-      exec ${opencode2}/bin/opencode2 "$@"
-    '';
   };
   # browse lets agents drive Brave through its extension; the relay starts on demand.
   browseStable = npmVersion inputs.browse-npm-latest;
@@ -109,7 +103,7 @@ let
   };
   serve = pkgs.writeShellApplication {
     name = "opencode-serve";
-    runtimeInputs = [ opencode2 pkgs.coreutils pkgs.gnugrep pkgs.jq pkgs.systemd config.programs.zsh.package ];
+    runtimeInputs = [ opencode pkgs.coreutils pkgs.gnugrep pkgs.jq pkgs.systemd config.programs.zsh.package ];
     text = builtins.readFile ./serve.sh;
   };
   # Plugins call Hyprland, so wait for the session environment where there is one.
@@ -130,15 +124,13 @@ in
     pluginBuild.check
     (import ./checks/load.nix { inherit lib pkgs; home = config; plugins = pluginBuild; })
     (import ./checks/claude-replay.nix {
-      inherit pkgs;
-      opencode = opencode2;
+      inherit pkgs opencode;
       filter = ../claude/lib/strip-replayed-tool-media.jq;
     })
   ];
 
-  home.packages = with pkgs; lib.optionals machine.hasGui [ libnotify notify browse ] ++ [
-    opencode2
-  ];
+  # programs.opencode installs OpenCode itself.
+  home.packages = with pkgs; lib.optionals machine.hasGui [ libnotify notify browse ];
 
   # opencode-start: every launcher opens its session through this one script.
   # The work module adds linearis for Linear tickets.
@@ -152,6 +144,7 @@ in
       pkgs.socat
       config.programs.taskwarrior.package
       config.programs.tmux.package
+      config.scripts.tmux.packages.tmux-session-name
     ] ++ lib.optional machine.hasGui config.programs.ghostty.package;
   };
   home.sessionVariables.OPENCODE_DISABLE_LSP_DOWNLOAD = "true";
@@ -164,7 +157,7 @@ in
   stylix.targets.opencode.enable = true;
 
   keyHelp.opencode = {
-    match.process = "(^|/)opencode2( |$)";
+    match.process = "(^|/)opencode( |$)";
     binds = [{
       key = "ctrl+p";
       description = "Command palette (lists binds)";
@@ -230,6 +223,11 @@ in
             options.enter_submit = true;
           }
           "file://${plugins}/auto-tabs"
+          # Tags the TUI's pane with its focused tab's directory for the tmux bindings.
+          {
+            package = "file://${plugins}/tmux-dir";
+            options.tmux = lib.getExe config.programs.tmux.package;
+          }
         ]
         # The notifications TUI half is discovered through the server's plugin list.
         # Receives Hex dictation from the dictate script.
@@ -241,9 +239,11 @@ in
           sidebar = "auto";
           thinking = "hide";
         };
+        # TUIs are usually full-screen. Tab sets are per launch directory (scope cwd),
+        # and opencode-start starts each repository's TUI at its main checkout.
         tabs = {
-          enabled = true;
-          layout = "horizontal";
+          mode = "on";
+          layout = "vertical";
         };
         theme = {
           mode = "dark";

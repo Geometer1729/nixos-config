@@ -248,25 +248,35 @@ route_notes() {
 
 ## Jump: get the session on screen
 
+# A repository has one TUI, started at its main checkout, with a tab for each
+# session in any of its worktrees, in the tmux session named after it.
 jump() {
-  local directory socket reply name pane
-  directory=$(session_json "$1" | jq -er .location.directory) || fail "No OpenCode session $1."
+  local json directory project root socket reply name start pane
+  json=$(session_json "$1") || fail "No OpenCode session $1."
+  directory=$(jq -er .location.directory <<<"$json")
+  project=$(jq -r '.projectID // empty' <<<"$json")
+  root=$(tmux-session-name --root "$directory")
   # The notifications plugin's presence server hands it to the TUI with that
-  # tab, else to one started in its directory, which opens it as a tab.
+  # tab, else to the one started at the root, else to any TUI of the project,
+  # which opens it as a tab.
   for socket in "$XDG_RUNTIME_DIR"/opencode-notify-*.sock; do
     [[ -S $socket ]] || continue
-    reply=$(jq -nc --arg session "$1" --arg directory "$directory" '{$session, $directory}' |
+    reply=$(jq -nc --arg session "$1" --arg directory "$root" --arg project "$project" \
+      '{$session, $directory} + if $project == "" then {} else {$project} end' |
       socat -T 2 - "UNIX-CONNECT:$socket" 2>/dev/null) || continue
     [[ $reply != true ]] || return 0
   done
-  # No TUI there: start one beside a shell in the directory's tmux session,
-  # and show that session in its window, or a new one.
-  name=${directory##*/}
-  name=${name//[.:]/-}
-  tmux has-session -t "=$name" 2>/dev/null || tmux new-session -d -s "$name" -c "$directory"
-  pane=$(tmux split-window -h -P -F '#{pane_id}' -t "=$name:" -c "$directory" \
-    "exec opencode --session $1")
-  tmux select-layout -t "=$name:" even-horizontal
+  # No TUI for the repository: start one at its root, alone in a new window of
+  # its tmux session (or a new session), and show it. It runs under the pane's
+  # shell, not exec'd: tmux-resurrect only saves a shell's child, so that is
+  # what comes back after a reboot. Quitting it leaves a shell at the root.
+  name=$(tmux-session-name "$root")
+  start="opencode --session $1; exec \"\$SHELL\""
+  if tmux has-session -t "=$name" 2>/dev/null; then
+    pane=$(tmux new-window -P -F '#{pane_id}' -t "=$name:" -c "$root" "$start")
+  else
+    pane=$(tmux new-session -d -P -F '#{pane_id}' -s "$name" -c "$root" "$start")
+  fi
   opencode-focus "" "$pane" 2>/dev/null ||
     setsid -f ghostty -e tmux attach-session -t "=$name" >/dev/null 2>&1
 }

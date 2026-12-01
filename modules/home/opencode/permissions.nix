@@ -291,8 +291,6 @@ let
     "direnv status*"
     "opencode --help*"
     "opencode --version*"
-    "opencode2 --help*"
-    "opencode2 --version*"
     "nix eval*"
     "nix build*"
     "nix log*"

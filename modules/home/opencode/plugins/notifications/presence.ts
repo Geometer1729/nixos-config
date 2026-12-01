@@ -28,29 +28,46 @@ function messages(socket: Socket, receive: (message: unknown) => void) {
   })
 }
 
-interface Presence {
-  sessions: readonly string[]
-  pane: string
+interface Location {
   directory?: string
+  project?: string
 }
 
-function focusRequest(message: unknown): { session: string, directory?: string } | undefined {
+interface Presence extends Location {
+  sessions: readonly string[]
+  pane: string
+}
+
+// The optional string fields of a message, or undefined if one isn't a string.
+function location(message: object): Location | undefined {
+  const result: Location = {}
+  for (const key of ["directory", "project"] as const) {
+    if (!(key in message)) continue
+    const value = (message as Record<string, unknown>)[key]
+    if (typeof value !== "string") return undefined
+    result[key] = value
+  }
+  return result
+}
+
+function focusRequest(message: unknown): ({ session: string } & Location) | undefined {
   if (typeof message === "string" && message.startsWith("ses_")) return { session: message }
   if (message && typeof message === "object" && "session" in message && typeof message.session === "string"
-    && message.session.startsWith("ses_")
-    && (!("directory" in message) || typeof message.directory === "string")) {
-    return { session: message.session, ...("directory" in message ? { directory: message.directory as string } : {}) }
+    && message.session.startsWith("ses_")) {
+    const where = location(message)
+    return where && { session: message.session, ...where }
   }
   return undefined
 }
 
-// Objects report a TUI's tab inventory, tmux pane and directory. A session ID,
-// or {session, directory}, requests focus: the TUI with that tab gets it, else
-// the first TUI started in that directory, which opens it as a tab. The
-// requester gets back whether any TUI took it, and `focus` gets that TUI's pane
-// to raise its window. The server runs it because its plugin options are
-// declared in opencode.json, while the TUI's come from cli.json, which OpenCode
-// and Home Manager rewrite.
+// Objects report a TUI's tab inventory, tmux pane, launch directory and
+// project. A session ID, or {session, directory, project}, requests focus: the
+// TUI with that tab gets it, else the first TUI started in that directory (a
+// repository's main checkout), else the first of that project (any of its
+// worktrees), which opens it as a tab. The requester gets back whether any TUI
+// took it, and `focus` gets that TUI's pane to raise its window. The server
+// runs it because its plugin options are declared in opencode.json, while the
+// TUI's come from cli.json, which OpenCode and Home Manager rewrite.
 // EOF (including a killed TUI) removes its inventory.
 export async function presenceServer(path: string, changed: () => void, focus: (pane: string) => void = () => undefined) {
   const clients = new Map<Socket, Presence>()
@@ -66,6 +83,8 @@ export async function presenceServer(path: string, changed: () => void, focus: (
         const owner = entries.find(([, { sessions }]) => sessions.includes(request.session))?.[0]
           ?? (request.directory === undefined ? undefined
             : entries.find(([, { directory }]) => directory === request.directory)?.[0])
+          ?? (request.project === undefined ? undefined
+            : entries.find(([, { project }]) => project === request.project)?.[0])
         if (owner !== undefined) {
           focus(clients.get(owner)!.pane)
           owner.write(JSON.stringify(request.session) + "\n")
@@ -73,12 +92,8 @@ export async function presenceServer(path: string, changed: () => void, focus: (
         socket.end(JSON.stringify(owner !== undefined) + "\n")
       } else if (message && typeof message === "object" && "sessions" in message && "pane" in message
         && Array.isArray(message.sessions) && message.sessions.every((id) => typeof id === "string" && id.startsWith("ses_"))
-        && typeof message.pane === "string"
-        && (!("directory" in message) || typeof message.directory === "string")) {
-        clients.set(socket, {
-          sessions: message.sessions, pane: message.pane,
-          ...("directory" in message ? { directory: message.directory as string } : {}),
-        })
+        && typeof message.pane === "string" && location(message)) {
+        clients.set(socket, { sessions: message.sessions, pane: message.pane, ...location(message) })
       } else {
         socket.destroy()
         return
@@ -125,7 +140,7 @@ export function presenceClient(path: () => Promise<string>, focus: (sessionID: s
         await new Promise<void>((resolve) => {
           socket = createConnection(address)
           // The server only routes a session here if this TUI has its tab or
-          // shares its directory.
+          // shares its directory or project.
           messages(socket, (message) => {
             if (typeof message === "string" && message.startsWith("ses_")) focus(message)
           })
@@ -140,10 +155,8 @@ export function presenceClient(path: () => Promise<string>, focus: (sessionID: s
     }
   })()
   return {
-    update(ids: readonly string[], pane = "", directory?: string) {
-      const next = JSON.stringify({
-        sessions: [...new Set(ids)].sort(), pane, ...(directory === undefined ? {} : { directory }),
-      }) + "\n"
+    update(ids: readonly string[], pane = "", where: Location = {}) {
+      const next = JSON.stringify({ sessions: [...new Set(ids)].sort(), pane, ...where }) + "\n"
       if (next === payload) return
       payload = next
       if (connected) socket!.write(payload)

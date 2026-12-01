@@ -34,7 +34,7 @@ When you decide to make something more complicated to fix a problem flag that.
 Explain the problem and the solution and get my input on the tradeoff.
 
 When you affect another agent's work (restarting OpenCode or a service it uses, `just switch`, changing a branch or files it's working in), tell it.
-Find it with `opencode2 api session.active` or `session.list`, then send `opencode2 api session.prompt --param sessionID=<id> -d '{"text": "...", "delivery": "steer"}'` (`queue` waits for its current turn).
+Find it with `opencode api session.active` or `session.list`, then send `opencode api session.prompt --param sessionID=<id> -d '{"text": "...", "delivery": "steer"}'` (`queue` waits for its current turn).
 Start the message with your `$OPENCODE_SESSION_ID`, so it knows the message isn't from me and where to reply.
 
 Report times in the time zone of the user.

@@ -615,6 +615,19 @@
         "url": "https://registry.npmjs.org/opencode-mobile-notifications/-/opencode-mobile-notifications-0.1.2.tgz"
       }
     },
+    "opencode-npm": {
+      "flake": false,
+      "locked": {
+        "lastModified": 499162500,
+        "narHash": "sha256-t8nps0MAw34qJW7GXy6Z8teGZWjC38/aB+7Hu9rSAOM=",
+        "type": "tarball",
+        "url": "https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.4.1.tgz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.4.1.tgz"
+      }
+    },
     "opencode-vim-plugin-npm": {
       "flake": false,
       "locked": {
@@ -626,19 +639,6 @@
       "original": {
         "type": "tarball",
         "url": "https://registry.npmjs.org/@leohenon/opencode-vim-plugin/-/opencode-vim-plugin-0.2.0.tgz"
-      }
-    },
-    "opencode2-npm": {
-      "flake": false,
-      "locked": {
-        "lastModified": 499162500,
-        "narHash": "sha256-t8nps0MAw34qJW7GXy6Z8teGZWjC38/aB+7Hu9rSAOM=",
-        "type": "tarball",
-        "url": "https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.4.1.tgz"
-      },
-      "original": {
-        "type": "tarball",
-        "url": "https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.4.1.tgz"
       }
     },
     "pf1-system": {
@@ -718,8 +718,8 @@
         "nvim-luaref": "nvim-luaref",
         "ocaml-nvim": "ocaml-nvim",
         "opencode-mobile-notifications-npm": "opencode-mobile-notifications-npm",
+        "opencode-npm": "opencode-npm",
         "opencode-vim-plugin-npm": "opencode-vim-plugin-npm",
-        "opencode2-npm": "opencode2-npm",
         "pf1-system": "pf1-system",
         "prismlauncher": "prismlauncher",
         "recover-vim": "recover-vim",

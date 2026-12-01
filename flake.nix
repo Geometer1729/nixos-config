@@ -62,8 +62,8 @@
     # npm packages, pinned to exact (immutable) tarballs: a lock of a dist-tag URL breaks once the tag
     # moves and the locked copy isn't in the store. `# npm: <tag>` names the tag `flake-npm-update`
     # (run by `just update` and `flake-update`) moves each pin to.
-    opencode2-npm.url = "tarball+https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.4.1.tgz"; # npm: latest
-    opencode2-npm.flake = false;
+    opencode-npm.url = "tarball+https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.4.1.tgz"; # npm: latest
+    opencode-npm.flake = false;
     # The dev channel: the notifications plugin reads waiting handoffs from `browse tabs` and raises them
     # with `browse show`, which stable 0.1.5 lacks (anomalyco/browse#379, #431). modules/home/opencode
     # warns once latest has them.

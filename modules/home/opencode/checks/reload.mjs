@@ -29,7 +29,7 @@ const env = {
 }
 delete env.DBUS_SESSION_BUS_ADDRESS
 delete env.OPENCODE_DISABLE_FILEWATCHER
-const cli = (...args) => execFileSync("opencode2", args, { env, cwd: root, encoding: "utf8", timeout: 20000 })
+const cli = (...args) => execFileSync("opencode", args, { env, cwd: root, encoding: "utf8", timeout: 20000 })
 try {
   await Promise.all([mkdir(config, { recursive: true }), mkdir(env.HOME), mkdir(env.XDG_RUNTIME_DIR)])
   const generation = async (version) => {

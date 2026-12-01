@@ -1,6 +1,6 @@
 import { Plugin } from "@opencode/plugin/tui"
 import { Service } from "@opencode/client/service"
-import { createEffect, onCleanup } from "solid-js"
+import { createEffect, createSignal, onCleanup } from "solid-js"
 
 import { presenceClient, socketPath } from "./presence.ts"
 
@@ -34,13 +34,20 @@ export default Plugin.define({
           if (context.ui.tabs.enabled()) context.ui.tabs.focus(sessionID)
           else context.ui.router.navigate({ type: "session", sessionID })
         })
+        // Sessions of this project, in any worktree, can open here as tabs.
+        const directory = context.data.location.default().directory
+        const [project, setProject] = createSignal<string>()
+        void context.client.location.get({ location: { directory } })
+          .then((info) => setProject(info.project.id))
+          .catch((error) => console.error("OpenCode presence:", error))
         createEffect(() => {
           const route = context.ui.router.current()
           const ids = context.ui.tabs.enabled() ? context.ui.tabs.list().map((tab) => tab.sessionID) : []
           if (route.type === "session" && route.sessionID !== "dummy") {
             ids.push(context.data.session.root(route.sessionID))
           }
-          client.update(ids, process.env.TMUX_PANE, context.data.location.default().directory)
+          const id = project()
+          client.update(ids, process.env.TMUX_PANE, { directory, ...(id === undefined ? {} : { project: id }) })
         })
         onCleanup(() => { void client.close() })
         return null
