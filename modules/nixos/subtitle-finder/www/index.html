@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subtitle finder</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fff; --fg: #111; --muted: #666; --card: #f2f2f2; --line: #8884; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #121212; --fg: #eee; --muted: #9a9a9a; --card: #1e1e1e; } }
+  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+  header { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: .6rem .8rem; border-bottom: 1px solid var(--line); }
+  .controls { display: flex; flex-wrap: wrap; }
+  .controls > * { margin: 0 .4rem .4rem 0; }
+  .controls #q { flex: 1 1 100%; }
+  input, select { font: inherit; padding: .3rem .4rem; max-width: 100%; }
+  #y { width: 6.5rem; }
+  #status { color: var(--muted); font-size: .85rem; margin-top: .35rem; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); grid-gap: .8rem; padding: .8rem; }
+  .card { background: var(--card); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; }
+  .poster { position: relative; padding-top: 150%; background: var(--line); }
+  .poster img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+  .body { padding: .4rem .5rem .5rem; display: flex; flex-direction: column; flex: 1; }
+  .body > * { margin-bottom: .25rem; }
+  h2 { font-size: .95rem; margin: 0; }
+  .meta, .langs { font-size: .8rem; color: var(--muted); }
+  .links { display: flex; flex-wrap: wrap; margin-top: auto; padding-top: .2rem; }
+  .links a { margin: 0 .3rem .3rem 0; font-size: .8rem; padding: .15rem .45rem; border-radius: 4px; text-decoration: none; color: #fff; }
+  .links button { margin: 0 .3rem .3rem 0; font: inherit; font-size: .8rem; padding: .15rem .45rem; border-radius: 4px;
+    border: 1px solid; background: transparent; color: inherit; cursor: pointer; }
+  .prime { background: #1a8cff; }
+  .apple { background: #444; }
+  button.prime { border-color: #1a8cff; background: transparent; }
+  button.apple { border-color: #888; background: transparent; }
+  .miss { opacity: .35; }
+  #toast { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); max-width: 90vw; z-index: 2;
+    padding: .6rem 1rem; border-radius: 6px; background: #222; color: #fff; box-shadow: 0 2px 10px #0006; display: none; }
+  #toast.error { background: #a02020; }
+  #more { grid-column: 1 / -1; height: 1px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="controls">
+    <input id="q" type="search" placeholder="Search titles" aria-label="Search titles">
+    <select id="lang" aria-label="Language"><option value="">Any language</option></select>
+    <select id="mode" aria-label="Subtitles or audio">
+      <option value="s">Subtitles</option>
+      <option value="a">Audio</option>
+      <option value="sa">Subtitles or audio</option>
+    </select>
+    <select id="svc" aria-label="Service">
+      <option value="">Prime + Apple</option>
+      <option value="prime">Prime Video</option>
+      <option value="apple">Apple TV</option>
+    </select>
+    <select id="k" aria-label="Type">
+      <option value="">Movies + shows</option>
+      <option value="m">Movies</option>
+      <option value="s">Shows</option>
+    </select>
+    <select id="g" aria-label="Genre"><option value="">Any genre</option></select>
+    <input id="y" type="number" min="1900" max="2100" placeholder="From year" aria-label="From year">
+    <select id="i" aria-label="Minimum IMDb score">
+      <option value="">Any IMDb</option>
+      <option value="6">IMDb 6+</option>
+      <option value="7">IMDb 7+</option>
+      <option value="8">IMDb 8+</option>
+    </select>
+    <select id="sort" aria-label="Sort">
+      <option value="pop">Popular</option>
+      <option value="imdb">IMDb score</option>
+      <option value="new">Newest</option>
+    </select>
+  </div>
+  <div id="status">Loading…</div>
+</header>
+<main id="grid"></main>
+<div id="toast" role="status"></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const FIELDS = ["q", "lang", "mode", "svc", "k", "g", "y", "i", "sort"];
+const DEFAULTS = { q: "", lang: "zh", mode: "s", svc: "", k: "", g: "", y: "", i: "", sort: "pop" };
+const GENRES = {
+  act: "Action & Adventure", ani: "Animation", cmy: "Comedy", crm: "Crime", doc: "Documentary", drm: "Drama",
+  eur: "Made in Europe", fml: "Kids & Family", fnt: "Fantasy", hrr: "Horror", hst: "History", msc: "Music & Musical",
+  rly: "Reality TV", rma: "Romance", scf: "Science fiction", spt: "Sport", trl: "Mystery & Thriller",
+  war: "War & Military", wsn: "Western",
+};
+const NAMES = {
+  af: "Afrikaans", am: "Amharic", ar: "Arabic", az: "Azerbaijani", be: "Belarusian", bg: "Bulgarian", bn: "Bangla",
+  ca: "Catalan", cs: "Czech", da: "Danish", de: "German", el: "Greek", en: "English", es: "Spanish", et: "Estonian",
+  eu: "Basque", fa: "Persian", fi: "Finnish", fr: "French", ga: "Irish", gl: "Galician", gu: "Gujarati", haw: "Hawaiian",
+  he: "Hebrew", hi: "Hindi", hr: "Croatian", hu: "Hungarian", hy: "Armenian", id: "Indonesian", is: "Icelandic",
+  it: "Italian", ja: "Japanese", ka: "Georgian", kk: "Kazakh", km: "Khmer", kn: "Kannada", ko: "Korean", ky: "Kyrgyz",
+  lb: "Luxembourgish", lt: "Lithuanian", lv: "Latvian", mk: "Macedonian", ml: "Malayalam", mn: "Mongolian", mr: "Marathi",
+  ms: "Malay", my: "Burmese", ne: "Nepali", nl: "Dutch", nn: "Norwegian Nynorsk", no: "Norwegian", pa: "Punjabi",
+  pl: "Polish", pt: "Portuguese", ro: "Romanian", ru: "Russian", sk: "Slovak", sl: "Slovenian", sq: "Albanian",
+  sr: "Serbian", sv: "Swedish", sw: "Swahili", ta: "Tamil", te: "Telugu", th: "Thai", tl: "Tagalog", tr: "Turkish",
+  uk: "Ukrainian", ur: "Urdu", uz: "Uzbek", vi: "Vietnamese", yue: "Cantonese", zh: "Chinese",
+};
+const VARIANTS = {
+  Hans: "Simplified", Hant: "Traditional", US: "US", "419": "Latin America", ES: "Spain", CA: "Canada", FR: "France",
+  BR: "Brazil", BE: "Belgium",
+};
+const SERVICES = {
+  prime: { name: "Prime Video", url: u => (u.startsWith("http") ? u : "https://watch.amazon.com/detail?gti=" + u),
+           tvId: /^amzn1\.dv\.gti\.[0-9a-f-]{36}$/ },
+  apple: { name: "Apple TV", url: u => u,
+           tvId: /^https:\/\/tv\.apple\.com\/[a-z]{2}\/(movie|show)\/[^/?#\s]+\/umc\.cmc\.[a-z0-9]+$/ },
+};
+const PAGE = 60;
+const base = c => c.split("-")[0];
+// Intl.DisplayNames needs Chrome 81; older TV browsers fall back to NAMES.
+const english = Intl.DisplayNames ? new Intl.DisplayNames(["en"], { type: "language" }) : null;
+function langName(c) {
+  if (english) { try { return english.of(c); } catch (e) {} }
+  const [b, ...rest] = c.split("-");
+  const variant = rest.map(r => VARIANTS[r] || r).join(", ");
+  return (NAMES[b] || b) + (variant ? ` (${variant})` : "");
+}
+function nativeName(c) {
+  try { return Intl.DisplayNames ? new Intl.DisplayNames([c], { type: "language" }).of(c) : ""; } catch (e) { return ""; }
+}
+const fold = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+let titles = [], langsets = [], bases = [], results = [], shown = 0, state = {}, tv = false;
+
+let toastTimer;
+function toast(msg, error) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = error ? "error" : "";
+  t.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.display = "none"; }, error ? 8000 : 5000);
+}
+
+async function playOnTv(service, id, title) {
+  toast(`Opening ${title} on the TV…`);
+  try {
+    const r = await fetch("api/play", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ service, id }),
+    });
+    if (!r.ok) throw new Error((await r.text()) || `${r.status} ${r.statusText}`);
+    toast(service === "prime" ? `Opening ${title} in Prime Video. It picks your profile after a few seconds.`
+                              : `Opened ${title} in Apple TV.`);
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v != null) e.setAttribute(k, v);
+  for (const k of kids) if (k != null) e.append(k);
+  return e;
+}
+
+function readState() {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem("subtitle-finder") || "{}"); } catch (e) {}
+  const s = {};
+  for (const f of FIELDS) {
+    const v = location.hash.length > 1 ? hash.get(f) : saved[f];
+    s[f] = v == null ? DEFAULTS[f] : v;
+  }
+  return s;
+}
+
+function writeState() {
+  const p = new URLSearchParams();
+  for (const f of FIELDS) if (state[f] !== DEFAULTS[f]) p.set(f, state[f]);
+  history.replaceState(null, "", "#" + p.toString());
+  localStorage.setItem("subtitle-finder", JSON.stringify(state));
+}
+
+// Language codes on a service's offer that count for the current mode.
+function codes(o, mode) {
+  const out = [];
+  if (mode !== "a" && o.s != null) out.push(...langsets[o.s]);
+  if (mode !== "s" && o.a != null) out.push(...langsets[o.a]);
+  return out;
+}
+
+function matches(o, st) {
+  if (!o) return false;
+  if (!st.lang) return true;
+  return (st.mode !== "a" && o.s != null && bases[o.s].has(st.lang)) ||
+         (st.mode !== "s" && o.a != null && bases[o.a].has(st.lang));
+}
+
+function search() {
+  const st = state, q = fold(st.q.trim()), y = +st.y || 0, imdb = +st.i || 0;
+  const svcs = st.svc ? [st.svc] : Object.keys(SERVICES);
+  results = titles.filter(t =>
+    (!st.k || t.k === st.k) && (!st.g || t.g.includes(st.g)) && (!y || (t.y || 0) >= y) &&
+    (!imdb || (t.i || 0) >= imdb) && (!q || t.folded.includes(q)) && svcs.some(s => matches(t[s], st)));
+  if (st.sort === "imdb") results.sort((a, b) => (b.i || 0) - (a.i || 0) || (b.v || 0) - (a.v || 0));
+  else if (st.sort === "new") results.sort((a, b) => (b.y || 0) - (a.y || 0) || b.pop - a.pop);
+  $("grid").textContent = "";
+  $("grid").appendChild(sentinel);
+  shown = 0;
+  more();
+  $("status").textContent = `${results.length.toLocaleString()} of ${titles.length.toLocaleString()} titles · updated ${built}`;
+}
+
+function card(t) {
+  const st = state;
+  const kind = t.k === "s" ? "Show" : "Movie";
+  const meta = [t.y, kind, t.i ? `IMDb ${t.i.toFixed(1)}` : null].filter(Boolean).join(" · ");
+  const langs = [], links = [];
+  for (const [s, svc] of Object.entries(SERVICES)) {
+    const o = t[s];
+    if (!o) continue;
+    const ok = matches(o, st) && (!st.svc || st.svc === s);
+    links.push(el("a", { class: s + (ok ? "" : " miss"), href: svc.url(o.u), target: "_blank", rel: "noopener" }, svc.name));
+    if (tv && svc.tvId.test(o.u)) {
+      const b = el("button", { type: "button", class: s + (ok ? "" : " miss"), title: `Open in ${svc.name} on the TV` }, "▶ TV");
+      b.addEventListener("click", () => playOnTv(s, o.u, t.t || "this"));
+      links.push(b);
+    }
+    if (st.lang && ok) {
+      const names = [...new Set(codes(o, st.mode).filter(c => base(c) === st.lang).map(langName))];
+      langs.push(`${svc.name}: ${names.join(", ")}`);
+    }
+  }
+  const poster = el("div", { class: "poster" },
+    t.p ? el("img", { loading: "lazy", alt: "", src: `https://images.justwatch.com/poster/${t.p}/s166/p.jpg` }) : null);
+  return el("article", { class: "card" }, poster,
+    el("div", { class: "body" },
+      el("h2", {}, t.t || "?"),
+      el("div", { class: "meta" }, meta),
+      langs.length ? el("div", { class: "langs" }, langs.join(" · ")) : null,
+      el("div", { class: "links" }, ...links)));
+}
+
+function more() {
+  const next = results.slice(shown, shown + PAGE);
+  shown += next.length;
+  sentinel.before(...next.map(card));
+}
+
+const sentinel = el("div", { id: "more" });
+new IntersectionObserver(es => { if (es.some(e => e.isIntersecting) && shown < results.length) more(); },
+  { rootMargin: "800px" }).observe(sentinel);
+
+let built = "";
+async function load() {
+  let data;
+  try {
+    const r = await fetch("titles.json", { cache: "no-cache" });
+    if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+    data = await r.json();
+  } catch (e) {
+    $("status").textContent = `Couldn't load titles.json: ${e.message}`;
+    return;
+  }
+  built = new Date(data.built).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  langsets = data.langsets;
+  bases = langsets.map(s => new Set(s.map(base)));
+  titles = data.titles;
+  const counts = new Map(), genres = new Set();
+  for (const t of titles) {
+    t.folded = fold(t.t || "");
+    t.g.forEach(g => genres.add(g));
+    const seen = new Set();
+    for (const s of Object.keys(SERVICES)) {
+      const o = t[s];
+      if (!o) continue;
+      for (const i of [o.s, o.a]) if (i != null) bases[i].forEach(b => seen.add(b));
+    }
+    seen.forEach(b => counts.set(b, (counts.get(b) || 0) + 1));
+  }
+  const langOpts = [...counts].map(([c, n]) => {
+    const name = langName(c), native = nativeName(c);
+    return { c, label: native && native !== name ? `${name} · ${native}` : name, name };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+  $("lang").append(...langOpts.map(o => el("option", { value: o.c }, o.label)));
+  $("g").append(...[...genres].sort((a, b) => (GENRES[a] || a).localeCompare(GENRES[b] || b))
+    .map(g => el("option", { value: g }, GENRES[g] || g)));
+
+  try {
+    const r = await fetch("api/status");
+    tv = r.ok && (await r.json()).tv === true;
+  } catch (e) {}
+
+  state = readState();
+  for (const f of FIELDS) $(f).value = state[f];
+  let timer;
+  for (const f of FIELDS) {
+    $(f).addEventListener("input", () => {
+      state[f] = $(f).value;
+      writeState();
+      clearTimeout(timer);
+      timer = setTimeout(search, f === "q" || f === "y" ? 150 : 0);
+    });
+  }
+  search();
+}
+load();
+</script>
+</body>
+</html>

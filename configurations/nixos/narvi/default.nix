@@ -33,6 +33,7 @@ in
     cache
     foundryvtt
     nginx
+    subtitle-finder
     taskchampion
     useBuilders
     ./hardware.nix
