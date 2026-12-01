@@ -26,8 +26,11 @@ APPS = {
     "apple": ("com.apple.appletv", re.compile(r"https://tv\.apple\.com/[a-z]{2}/(movie|show)/[^/?#\s]+/umc\.cmc\.[a-z0-9]+")),
 }
 # Prime opens on its profile picker every time, then continues to the title once a
-# profile is chosen; OK picks the highlighted (last-used) one.
+# profile is chosen; OK picks the highlighted (last-used) one. An OK sent before the picker
+# can take input is lost. Measured on the TV: from a closed app 5.25 s was too early and
+# 6.1 s was enough; with Prime already in front, 1.5 s and 3 s both worked.
 PRIME_PROFILE_DELAY = 7
+PRIME_PROFILE_DELAY_OPEN = 2.5
 WAKE_WAIT = 30
 
 CONFIG_PATH = None
@@ -110,21 +113,23 @@ async def play(service, content_id):
             if not c.tv_state.is_on:
                 await c.power_on()
                 await asyncio.sleep(3)
+            was_open = c.tv_state.current_app_id == app_id
             await c.launch_app_with_content_id(app_id, content_id)
         except Exception:
             await c.disconnect()
             raise
-    log.info("opened %s %s", service, content_id)
+    log.info("opened %s %s (app was %s)", service, content_id, "open" if was_open else "closed")
     if service == "prime":
-        PENDING.add(task := asyncio.create_task(pick_profile(c)))
+        delay = PRIME_PROFILE_DELAY_OPEN if was_open else PRIME_PROFILE_DELAY
+        PENDING.add(task := asyncio.create_task(pick_profile(c, delay)))
         task.add_done_callback(PENDING.discard)
     else:
         await c.disconnect()
 
 
-async def pick_profile(c):
+async def pick_profile(c, delay):
     try:
-        await asyncio.sleep(PRIME_PROFILE_DELAY)
+        await asyncio.sleep(delay)
         async with LOCK:
             await c.button("ENTER")
     except asyncio.CancelledError:
