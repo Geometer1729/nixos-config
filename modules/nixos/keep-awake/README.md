@@ -17,7 +17,9 @@ the monitor dies, systemd kills its inhibitor and restarts the monitor.
 ## Controls and inspection
 
 - `keep-awake toggle`: toggle the manual hold, also available through Waybar
-  click or **Alt+Shift+A**. The user service holding it stops at logout.
+  click or **Alt+Shift+A**. The user service holding it stops at logout. The
+  toggle waits until logind shows the new state, then refreshes Waybar
+  (SIGRTMIN+10) and shows a notification, critical if the hold didn't change.
 - `keep-awake` / `keep-awake status`: current sleep blockers and monitor health.
 - `keep-awake matches`: what the monitor currently recognizes.
 - `systemd-inhibit --list`: logind's view, including unrelated inhibitors.

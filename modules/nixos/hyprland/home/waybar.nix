@@ -166,6 +166,7 @@ let
         exec = "${lib.getExe osConfig.scripts.keep-awake.packages.keep-awake} waybar";
         return-type = "json";
         interval = 2;
+        signal = 10; # Sent by keep-awake toggle for an immediate refresh.
         format = " {} ";
         on-click = "${lib.getExe osConfig.scripts.keep-awake.packages.keep-awake} toggle";
         tooltip = true;

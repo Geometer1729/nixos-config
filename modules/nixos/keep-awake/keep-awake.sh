@@ -114,17 +114,59 @@ status() {
               class: $mode, tooltip: ($tooltip | @html)} | tojson end'
 }
 
+# True if logind lists this user's manual hold.
+manual_held() {
+  busctl --json=short call org.freedesktop.login1 /org/freedesktop/login1 \
+    org.freedesktop.login1.Manager ListInhibitors |
+    jq -e --argjson uid "$(id -u)" \
+      'any(.data[0][]; .[1] == "keep-awake-manual" and .[4] == $uid)' >/dev/null
+}
+
+toggle() {
+  # Serialize clicks; the user service's state is the manual mode.
+  exec 9>"${XDG_RUNTIME_DIR:?}/keep-awake-toggle.lock"
+  flock 9
+  local want=on
+  if systemctl --user is-active --quiet keep-awake-manual.service; then
+    want=off
+    systemctl --user stop keep-awake-manual.service || true
+  else
+    systemctl --user start keep-awake-manual.service || true
+  fi
+
+  # The service starting doesn't mean systemd-inhibit has registered with
+  # logind yet, and Waybar reads logind; wait so the refresh shows the result.
+  local held=off
+  for _ in {1..20}; do
+    if manual_held; then held=on; else held=off; fi
+    [[ $held == "$want" ]] && break
+    sleep 0.1
+  done
+
+  # Waybar's custom/keep-awake module refreshes on SIGRTMIN+10.
+  pkill -RTMIN+10 waybar || true
+  if [[ $held != "$want" ]]; then
+    notify --urgency=critical "☕ Keep-awake toggle failed" \
+      "Asked for $want, but the manual hold is $held. See: journalctl --user -u keep-awake-manual"
+    return 1
+  elif [[ $held == on ]]; then
+    notify "☕ Keep-awake on" "Sleep blocked until toggled off or logout. Locking still works."
+  else
+    notify "Keep-awake off" "Normal idle sleep."
+  fi
+}
+
+# Show a toggle result, replacing the previous one instead of stacking them.
+notify() {
+  local id_file=$XDG_RUNTIME_DIR/keep-awake-notification id
+  id=$(cat "$id_file" 2>/dev/null) || true
+  [[ $id =~ ^[0-9]+$ ]] || id=0
+  notify-send --app-name=keep-awake --expire-time=3000 --print-id \
+    --replace-id="$id" "$@" >"$id_file" || true
+}
+
 case "${1:-status}" in
-  toggle)
-    # Serialize clicks; the user service's state is the manual mode.
-    exec 9>"${XDG_RUNTIME_DIR:?}/keep-awake-toggle.lock"
-    flock 9
-    if systemctl --user is-active --quiet keep-awake-manual.service; then
-      exec systemctl --user stop keep-awake-manual.service
-    else
-      exec systemctl --user start keep-awake-manual.service
-    fi
-    ;;
+  toggle) toggle ;;
   status) status text ;;
   waybar)
     status waybar ||
