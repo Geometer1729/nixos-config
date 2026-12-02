@@ -26,7 +26,9 @@ Collect these in one pass:
   session, minus blocked and `+waiting` ones. The `opencode` field lists links as space-separated
   `<host>:<session ID>`; this machine's host is `uname -n`.
 - **Waiting:** `task rc.verbose=nothing export waiting`: things Brian waits on,
-  such as his ready PRs.
+  such as his ready PRs, and Linear issues whose open sub-issues are all
+  someone else's (the import tags these and sets `importwaiting`). An issue
+  with open sub-issues of his own is blocked on their tasks instead.
 - **His plan,** under **work focus** (weekdays 9:00 to 17:00 Eastern, or he
   asks about work): the P section of his latest update post in `#fap`. Find
   it with `slack_search_public`, query

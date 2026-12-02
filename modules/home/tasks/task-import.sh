@@ -1,6 +1,7 @@
 # Usage: task-import
 # Imports Linear issues and GitHub PRs with bugwarrior, then makes each issue
-# depend on its open PRs so the work shows once. Run it on one host only
+# depend on its open PRs and sub-issues so the work shows once, and marks it
+# +waiting while only other people's sub-issues are left. Run it on one host only
 # (tasks.import.enable): two replicas importing before they sync would
 # duplicate tasks.
 # Exits non-zero if any bugwarrior target failed, after finishing the rest.
@@ -29,19 +30,36 @@ if grep -q '^ERROR:.*Aborted \[' <<<"$output"; then
   status=1
 fi
 
-# Linear attaches a PR to its issue from the branch name or magic words.
-issues=$(linear '{ viewer { assignedIssues(filter: {state: {type: {in: ["unstarted", "started"]}}}) { nodes { identifier attachments { nodes { url } } } } } }')
+# An issue depends on the tasks of its attached PRs (Linear attaches them from
+# the branch name or magic words) and of its open sub-issues; the import only
+# brings in sub-issues assigned to me. While every open sub-issue is someone
+# else's, the issue is +waiting instead of +next. importwaiting marks the
+# +waiting the import added, the only kind it takes away again.
+issues=$(linear '{ viewer { assignedIssues(filter: {state: {type: {in: ["unstarted", "started"]}}}) { nodes {
+  identifier attachments { nodes { url } }
+  children(filter: {state: {type: {nin: ["completed", "canceled", "duplicate"]}}}) { nodes { identifier assignee { isMe } } }
+} } } }')
 task status:pending '( linearidentifier.any: or githuburl.any: )' export |
   jq -r --argjson issues "$issues" '
     (map(select(.githuburl) | {key: .githuburl, value: .uuid}) | from_entries) as $prs
-    | ($issues.data.viewer.assignedIssues.nodes
-       | map({key: .identifier, value: [.attachments.nodes[].url]}) | from_entries) as $links
-    | .[] | select(.linearidentifier) as $issue
-    | ($links[$issue.linearidentifier] // [])[] | $prs[.] // empty
-    | select(IN($issue.depends // [] | .[]) | not)
-    | "\($issue.uuid) \(.)"' |
-  while read -r issue pr; do
-    task rc.confirmation=off "$issue" modify depends:"$pr"
+    | (map(select(.linearidentifier) | {key: .linearidentifier, value: .uuid}) | from_entries) as $subs
+    | ($issues.data.viewer.assignedIssues.nodes | map({key: .identifier, value: .}) | from_entries) as $linear
+    | .[] | select(.linearidentifier) as $task
+    | $linear[$task.linearidentifier] // empty
+    | .children.nodes as $open
+    | (any($task.tags[]?; . == "waiting")) as $tagged
+    | (($open | length > 0) and all($open[]; .assignee.isMe != true)) as $waiting
+    | [.attachments.nodes[].url | $prs[.] // empty]
+      + [$open[].identifier | $subs[.] // empty]
+      | map(select(IN($task.depends // [] | .[]) | not) | "depends:\(.)")
+      + if $waiting and ($tagged or $task.importwaiting | not) then ["+waiting", "-next", "importwaiting:now"]
+        elif ($waiting | not) and $task.importwaiting and $tagged then ["-waiting", "+next", "importwaiting:"]
+        elif ($waiting | not) and $task.importwaiting then ["importwaiting:"]
+        else [] end
+    | select(length > 0)
+    | "\($task.uuid) \(join(" "))"' |
+  while read -r -a modification; do
+    task rc.confirmation=off "${modification[0]}" modify "${modification[@]:1}"
   done
 
 task sync || echo "Sync failed" >&2
