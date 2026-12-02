@@ -1,4 +1,4 @@
-{ flake, pkgs, config, machine, lib, ... }:
+{ flake, pkgs, config, osConfig, machine, lib, ... }:
 # OpenCode V2 is still incomplete, so this config intentionally contains temporary hacks.
 # Delete them in favor of equivalent native features as those land; they are not compatibility requirements.
 let
@@ -109,6 +109,14 @@ let
   # Plugins call Hyprland, so wait for the session environment where there is one.
   serveTarget = if machine.hasGui then "graphical-session.target" else "default.target";
   lspServers = import ./lsp-servers.nix;
+  # opencode-remote's zsh completion: the machines other than this one.
+  remoteCompletion = pkgs.writeTextDir "share/zsh/site-functions/_opencode-remote"
+    (builtins.replaceStrings [ "@hosts@" "@jq@" ]
+      [
+        (lib.concatStringsSep " " (lib.remove osConfig.networking.hostName [ "durin" "gimli" "narvi" ]))
+        (lib.getExe pkgs.jq)
+      ]
+      (builtins.readFile ./launch/_opencode-remote));
 in
 {
   # The speech plugin's server voices its messages with speak-synthesize and speak-play.
@@ -130,7 +138,7 @@ in
   ];
 
   # programs.opencode installs OpenCode itself.
-  home.packages = with pkgs; lib.optionals machine.hasGui [ libnotify notify browse ];
+  home.packages = with pkgs; [ remoteCompletion ] ++ lib.optionals machine.hasGui [ libnotify notify browse ];
 
   # opencode-start: every launcher opens its session through this one script.
   # The work module adds linearis for Linear tickets.
