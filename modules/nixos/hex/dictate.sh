@@ -3,6 +3,8 @@
 # The transcript goes where the press was, so focus can move on before it arrives:
 # straight into the prompt of an OpenCode TUI in that tmux pane, otherwise pasted
 # only if that window still has focus, and left on the clipboard if not.
+# OpenCode over ssh pastes the remote machine's clipboard; opencode-remote runs
+# the TUI here instead, so its prompt gets the transcript directly.
 # `dictate start task` instead adds the transcript as a Taskwarrior task.
 
 state="$XDG_RUNTIME_DIR/dictation"
@@ -38,14 +40,21 @@ resume_media() {
 # The focused window's address and, for a Ghostty window titled after its tmux
 # session (as opencode-focus assumes), that session's active pane.
 focused() {
-  local window session pane=""
+  local window session pid client name pane=""
   window=$(hyprctl activewindow -j)
   if jq -e '.class // "" | ascii_downcase | contains("ghostty")' <<< "$window" > /dev/null; then
     session=$(jq -r '.title' <<< "$window")
     session=${session#tmux:}
-    if tmux has-session -t "=$session" 2> /dev/null; then
-      pane=$(tmux display-message -p -t "=$session:" '#{pane_id}')
-    fi
+    pid=$(jq -r '.pid' <<< "$window")
+    # An ssh window's remote tmux titles it the same way, so the session must
+    # have a local client this window's Ghostty started; else the transcript
+    # would go to a local session that only shares the remote one's name.
+    while read -r client name; do
+      if [[ "$name" == "$session" && "$(ps -o ppid= -p "$client" | tr -d ' ')" == "$pid" ]]; then
+        pane=$(tmux display-message -p -t "=$session:" '#{pane_id}')
+        break
+      fi
+    done < <(tmux list-clients -F '#{client_pid} #{session_name}' 2> /dev/null)
   fi
   printf '%s %s\n' "$(jq -r '.address // ""' <<< "$window")" "$pane"
 }

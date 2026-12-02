@@ -82,6 +82,7 @@ in
             # same list syntax, plus resurrect's default programs.
             set -g @resurrect-processes 'false'
             set -g @restore-processes '\
+              "~(^|/)opencode-remote " \
               "~(^|/)opencode( |$)->opencode --continue" \
               "~lazygit->lazygit" \
               "~nvim->env NVIM_AUTO_RESTORE=1 nvim" \

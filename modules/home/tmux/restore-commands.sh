@@ -48,6 +48,11 @@ post() {
 
   while IFS=$'\t' read -r session window pane command; do
     command=${command#:}
+    # A script's saved command line starts with its interpreter's store path,
+    # which garbage collection can remove; run the script itself.
+    if [[ "$command" =~ ^/nix/store/[^/\ ]+/bin/bash\ (.*)$ ]]; then
+      command=${BASH_REMATCH[1]}
+    fi
     [ -n "$command" ] || continue
     id=${panes["$session"$'\t'"$window"$'\t'"$pane"]:-}
     [ -n "$id" ] || continue
