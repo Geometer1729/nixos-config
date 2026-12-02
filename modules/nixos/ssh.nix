@@ -5,7 +5,10 @@ in
 {
   services.openssh = {
     enable = true;
+    # Keys only. Keyboard-interactive is a password login through PAM, and port
+    # 22 is open on every network.
     settings.PasswordAuthentication = false;
+    settings.KbdInteractiveAuthentication = false;
   };
   users.users.${config.mainUser}.openssh.authorizedKeys.keys = keys;
   users.users.root.openssh.authorizedKeys.keys = keys;
