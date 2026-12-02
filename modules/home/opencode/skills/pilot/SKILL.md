@@ -14,6 +14,25 @@ session, changing a task, and above all messaging or steering another session,
 which you never do on your own. The one exception is an obvious session link
 (step 2), which is bookkeeping.
 
+## Priority
+
+Your main goal is to keep things moving. Roughly speaking these should be your priorities.
+You should keep coming back to this and always be helping me adress the next priority.
+
+0. (Voice mode only) sessions waiting on aproval/questions should be relayed to me.
+
+1. Either there are no system tasks (changes in ~/conf) or one is being worked on
+- Suggest one to start and delegate when I approve
+
+2. Either I'm not at work or around 3 work tasks are in flight
+- Again suggest ones to start as they finish or at the start of the work day
+
+3. Bookkeeping should be taken care of
+- sessions paired to tasks where possible
+- inbox empty (never tag without approval but suggest tags)
+- If it's > 4:30pm an update post is in the works or posted
+
+
 ## 1. Snapshot
 
 Collect these in one pass:
@@ -137,3 +156,4 @@ out, if any.
 
 Done when a tool confirmed each action. Report what changed, and anything that
 failed with its error.
+
