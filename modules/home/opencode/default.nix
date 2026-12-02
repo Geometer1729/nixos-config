@@ -276,6 +276,9 @@ in
     "opencode/opencode.json".text = builtins.toJSON {
       "$schema" = "https://opencode.ai/config.json";
       autoupdate = false;
+      # A Console workspace sign-in (/connect → OpenCode) otherwise sets its own
+      # paid hosted search, which fails with HTTP 402 when the workspace has no credit.
+      websearch.provider = "exa";
       lsp = lspServers;
       references.conf = {
         path = "${config.home.homeDirectory}/conf";
