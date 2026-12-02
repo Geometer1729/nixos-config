@@ -174,6 +174,9 @@ in
       Sometimes the best solution is to ask me to solve something.
       If the commit sign fails maybe I need to plug in the yubikey.
       If the gcloud token is stale just run `gcloud auth login` and ask me to approve it.
+      When a command would open a browser page for me to approve (gcloud, gh, OAuth logins),
+      run it with `BROWSER=echo` so it prints the URL, open that URL in a browser tab you control,
+      and point me at that tab.
     '';
   };
 

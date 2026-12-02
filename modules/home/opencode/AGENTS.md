@@ -20,6 +20,9 @@ Sometimes the best solution is to ask me to solve something.
 If the commit sign fails maybe I need to plug in the yubikey.
 If the gcloud token is stale just run `gcloud auth login` and ask me to approve it.
 
+When a command would open a browser page for me (`gcloud auth login`, `gh auth login --web`, other OAuth or device-code logins), don't let it launch the browser.
+Open the page yourself with browse and `handoff` the tab, so my notification points at it and you can see what the page says; the browse skill's "CLI logins" section has the steps.
+
 When I say "let me know", notify me with `notify-send --expire-time=300000` when the requested work or wait is complete.
 
 Use the speak tool whenever you hand control back to me with finished work, a question, or a blocker. Try to really condense the important points.

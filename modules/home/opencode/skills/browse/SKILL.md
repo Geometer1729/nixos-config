@@ -37,6 +37,26 @@ parameter name.
 - Under this Nix install `browse status` reports "Setup: not installed" and no
   MCP config; both are expected.
 
+## CLI logins
+
+For a command that opens a login or approval page (`gcloud auth login`,
+`gh auth login --web`, OAuth and device-code logins):
+
+1. Start it in the background with `BROWSER=echo`, its output in a scratch
+   file: `BROWSER=echo gcloud auth login > <scratch>/login.log 2>&1`. gcloud
+   and gh honour `$BROWSER` and print the URL instead of opening Brave.
+   `xdg-open` ignores it here (Brave's URL handler wins), so for a CLI that
+   calls `xdg-open` use its no-browser flag instead. Avoid flags that make it
+   wait for a pasted code, like gcloud's `--no-launch-browser`: the shell tool
+   can't type into a running command.
+2. Read the URL from the log and `navigate` to it with a `group` and
+   `keepOpen: true`. Snapshot it: you can see which account it offers.
+3. `handoff` the tab with what to approve, naming the account. A localhost
+   redirect (gcloud's `localhost:8085`) reaches the waiting command, since
+   Brave runs on this machine.
+4. When `handoff` returns, read the log to confirm the command finished
+   (gcloud prints `You are now logged in as [...]`), then close your group.
+
 ## Page requests
 
 Use the `eval` tool to `fetch` with the page's cookies. When the page's CSP
