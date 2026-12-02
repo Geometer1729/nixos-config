@@ -96,10 +96,17 @@ in
         Unit = {
           Description = "Import Linear issues and GitHub PRs into Taskwarrior";
           After = [ "network-online.target" ];
+          # Three tries, then fail: a GitHub blip passes unseen, an outage
+          # or a revoked token still fails. Timer starts are 10min apart,
+          # so at most two fall in the window.
+          StartLimitIntervalSec = "15min";
+          StartLimitBurst = 3;
         };
         Service = {
           Type = "oneshot";
           ExecStart = "${config.scripts.tasks.packages.task-import}/bin/task-import";
+          Restart = "on-failure";
+          RestartSec = "2min";
         };
       };
 
