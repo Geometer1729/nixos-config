@@ -76,55 +76,16 @@
 </header>
 <main id="grid"></main>
 <div id="toast" role="status"></div>
+<script src="common.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
+const { el } = SF;
 const FIELDS = ["q", "lang", "mode", "svc", "k", "g", "y", "i", "sort"];
 const DEFAULTS = { q: "", lang: "zh", mode: "s", svc: "", k: "", g: "", y: "", i: "", sort: "pop" };
-const GENRES = {
-  act: "Action & Adventure", ani: "Animation", cmy: "Comedy", crm: "Crime", doc: "Documentary", drm: "Drama",
-  eur: "Made in Europe", fml: "Kids & Family", fnt: "Fantasy", hrr: "Horror", hst: "History", msc: "Music & Musical",
-  rly: "Reality TV", rma: "Romance", scf: "Science fiction", spt: "Sport", trl: "Mystery & Thriller",
-  war: "War & Military", wsn: "Western",
-};
-const NAMES = {
-  af: "Afrikaans", am: "Amharic", ar: "Arabic", az: "Azerbaijani", be: "Belarusian", bg: "Bulgarian", bn: "Bangla",
-  ca: "Catalan", cs: "Czech", da: "Danish", de: "German", el: "Greek", en: "English", es: "Spanish", et: "Estonian",
-  eu: "Basque", fa: "Persian", fi: "Finnish", fr: "French", ga: "Irish", gl: "Galician", gu: "Gujarati", haw: "Hawaiian",
-  he: "Hebrew", hi: "Hindi", hr: "Croatian", hu: "Hungarian", hy: "Armenian", id: "Indonesian", is: "Icelandic",
-  it: "Italian", ja: "Japanese", ka: "Georgian", kk: "Kazakh", km: "Khmer", kn: "Kannada", ko: "Korean", ky: "Kyrgyz",
-  lb: "Luxembourgish", lt: "Lithuanian", lv: "Latvian", mk: "Macedonian", ml: "Malayalam", mn: "Mongolian", mr: "Marathi",
-  ms: "Malay", my: "Burmese", ne: "Nepali", nl: "Dutch", nn: "Norwegian Nynorsk", no: "Norwegian", pa: "Punjabi",
-  pl: "Polish", pt: "Portuguese", ro: "Romanian", ru: "Russian", sk: "Slovak", sl: "Slovenian", sq: "Albanian",
-  sr: "Serbian", sv: "Swedish", sw: "Swahili", ta: "Tamil", te: "Telugu", th: "Thai", tl: "Tagalog", tr: "Turkish",
-  uk: "Ukrainian", ur: "Urdu", uz: "Uzbek", vi: "Vietnamese", yue: "Cantonese", zh: "Chinese",
-};
-const VARIANTS = {
-  Hans: "Simplified", Hant: "Traditional", US: "US", "419": "Latin America", ES: "Spain", CA: "Canada", FR: "France",
-  BR: "Brazil", BE: "Belgium",
-};
-const SERVICES = {
-  prime: { name: "Prime Video", url: u => (u.startsWith("http") ? u : "https://watch.amazon.com/detail?gti=" + u),
-           tvId: /^amzn1\.dv\.gti\.[0-9a-f-]{36}$/ },
-  apple: { name: "Apple TV", url: u => u,
-           tvId: /^https:\/\/tv\.apple\.com\/[a-z]{2}\/(movie|show)\/[^/?#\s]+\/umc\.cmc\.[a-z0-9]+$/ },
-};
 const PAGE = 60;
-const base = c => c.split("-")[0];
-// Intl.DisplayNames needs Chrome 81; older TV browsers fall back to NAMES.
-const english = Intl.DisplayNames ? new Intl.DisplayNames(["en"], { type: "language" }) : null;
-function langName(c) {
-  if (english) { try { return english.of(c); } catch (e) {} }
-  const [b, ...rest] = c.split("-");
-  const variant = rest.map(r => VARIANTS[r] || r).join(", ");
-  return (NAMES[b] || b) + (variant ? ` (${variant})` : "");
-}
-function nativeName(c) {
-  try { return Intl.DisplayNames ? new Intl.DisplayNames([c], { type: "language" }).of(c) : ""; } catch (e) { return ""; }
-}
-const fold = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-let titles = [], langsets = [], bases = [], results = [], shown = 0, state = {}, tv = false;
+let results = [], shown = 0, state = {};
 
 let toastTimer;
 function toast(msg, error) {
@@ -136,25 +97,14 @@ function toast(msg, error) {
   toastTimer = setTimeout(() => { t.style.display = "none"; }, error ? 8000 : 5000);
 }
 
-async function playOnTv(service, id, title) {
-  toast(`Opening ${title} on the TV…`);
+async function playOnTv(t, s) {
+  toast(`Opening ${t.t} on the TV…`);
   try {
-    const r = await fetch("api/play", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ service, id }),
-    });
-    if (!r.ok) throw new Error((await r.text()) || `${r.status} ${r.statusText}`);
-    toast(service === "prime" ? `Opening ${title} in Prime Video. It picks your profile after a few seconds.`
-                              : `Opened ${title} in Apple TV.`);
+    await SF.play(t, s);
+    toast(SF.playingMessage(t, s));
   } catch (e) {
     toast(e.message, true);
   }
-}
-
-function el(tag, attrs, ...kids) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs || {})) if (v != null) e.setAttribute(k, v);
-  for (const k of kids) if (k != null) e.append(k);
-  return e;
 }
 
 function readState() {
@@ -176,62 +126,36 @@ function writeState() {
   localStorage.setItem("subtitle-finder", JSON.stringify(state));
 }
 
-// Language codes on a service's offer that count for the current mode.
-function codes(o, mode) {
-  const out = [];
-  if (mode !== "a" && o.s != null) out.push(...langsets[o.s]);
-  if (mode !== "s" && o.a != null) out.push(...langsets[o.a]);
-  return out;
-}
-
-function matches(o, st) {
-  if (!o) return false;
-  if (!st.lang) return true;
-  return (st.mode !== "a" && o.s != null && bases[o.s].has(st.lang)) ||
-         (st.mode !== "s" && o.a != null && bases[o.a].has(st.lang));
-}
-
 function search() {
-  const st = state, q = fold(st.q.trim()), y = +st.y || 0, imdb = +st.i || 0;
-  const svcs = st.svc ? [st.svc] : Object.keys(SERVICES);
-  results = titles.filter(t =>
-    (!st.k || t.k === st.k) && (!st.g || t.g.includes(st.g)) && (!y || (t.y || 0) >= y) &&
-    (!imdb || (t.i || 0) >= imdb) && (!q || t.folded.includes(q)) && svcs.some(s => matches(t[s], st)));
-  if (st.sort === "imdb") results.sort((a, b) => (b.i || 0) - (a.i || 0) || (b.v || 0) - (a.v || 0));
-  else if (st.sort === "new") results.sort((a, b) => (b.y || 0) - (a.y || 0) || b.pop - a.pop);
+  results = SF.filter(state);
   $("grid").textContent = "";
   $("grid").appendChild(sentinel);
   shown = 0;
   more();
-  $("status").textContent = `${results.length.toLocaleString()} of ${titles.length.toLocaleString()} titles · updated ${built}`;
+  $("status").textContent =
+    `${results.length.toLocaleString()} of ${SF.data.titles.length.toLocaleString()} titles · updated ${SF.data.built}`;
 }
 
 function card(t) {
-  const st = state;
-  const kind = t.k === "s" ? "Show" : "Movie";
-  const meta = [t.y, kind, t.i ? `IMDb ${t.i.toFixed(1)}` : null].filter(Boolean).join(" · ");
-  const langs = [], links = [];
-  for (const [s, svc] of Object.entries(SERVICES)) {
+  const st = state, langs = [], links = [];
+  for (const [s, svc] of Object.entries(SF.SERVICES)) {
     const o = t[s];
     if (!o) continue;
-    const ok = matches(o, st) && (!st.svc || st.svc === s);
+    const ok = SF.offered(t, s, st);
     links.push(el("a", { class: s + (ok ? "" : " miss"), href: svc.url(o.u), target: "_blank", rel: "noopener" }, svc.name));
-    if (tv && svc.tvId.test(o.u)) {
+    if (SF.playable(t, s)) {
       const b = el("button", { type: "button", class: s + (ok ? "" : " miss"), title: `Open in ${svc.name} on the TV` }, "▶ TV");
-      b.addEventListener("click", () => playOnTv(s, o.u, t.t || "this"));
+      b.addEventListener("click", () => playOnTv(t, s));
       links.push(b);
     }
-    if (st.lang && ok) {
-      const names = [...new Set(codes(o, st.mode).filter(c => base(c) === st.lang).map(langName))];
-      langs.push(`${svc.name}: ${names.join(", ")}`);
-    }
+    if (st.lang && ok) langs.push(`${svc.name}: ${SF.variants(t, s, st)}`);
   }
-  const poster = el("div", { class: "poster" },
-    t.p ? el("img", { loading: "lazy", alt: "", src: `https://images.justwatch.com/poster/${t.p}/s166/p.jpg` }) : null);
-  return el("article", { class: "card" }, poster,
+  const src = SF.poster(t, "s166");
+  return el("article", { class: "card" },
+    el("div", { class: "poster" }, src ? el("img", { loading: "lazy", alt: "", src }) : null),
     el("div", { class: "body" },
       el("h2", {}, t.t || "?"),
-      el("div", { class: "meta" }, meta),
+      el("div", { class: "meta" }, SF.meta(t)),
       langs.length ? el("div", { class: "langs" }, langs.join(" · ")) : null,
       el("div", { class: "links" }, ...links)));
 }
@@ -246,45 +170,15 @@ const sentinel = el("div", { id: "more" });
 new IntersectionObserver(es => { if (es.some(e => e.isIntersecting) && shown < results.length) more(); },
   { rootMargin: "800px" }).observe(sentinel);
 
-let built = "";
 async function load() {
-  let data;
   try {
-    const r = await fetch("titles.json", { cache: "no-cache" });
-    if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
-    data = await r.json();
+    await SF.load();
   } catch (e) {
-    $("status").textContent = `Couldn't load titles.json: ${e.message}`;
+    $("status").textContent = e.message;
     return;
   }
-  built = new Date(data.built).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-  langsets = data.langsets;
-  bases = langsets.map(s => new Set(s.map(base)));
-  titles = data.titles;
-  const counts = new Map(), genres = new Set();
-  for (const t of titles) {
-    t.folded = fold(t.t || "");
-    t.g.forEach(g => genres.add(g));
-    const seen = new Set();
-    for (const s of Object.keys(SERVICES)) {
-      const o = t[s];
-      if (!o) continue;
-      for (const i of [o.s, o.a]) if (i != null) bases[i].forEach(b => seen.add(b));
-    }
-    seen.forEach(b => counts.set(b, (counts.get(b) || 0) + 1));
-  }
-  const langOpts = [...counts].map(([c, n]) => {
-    const name = langName(c), native = nativeName(c);
-    return { c, label: native && native !== name ? `${name} · ${native}` : name, name };
-  }).sort((a, b) => a.name.localeCompare(b.name));
-  $("lang").append(...langOpts.map(o => el("option", { value: o.c }, o.label)));
-  $("g").append(...[...genres].sort((a, b) => (GENRES[a] || a).localeCompare(GENRES[b] || b))
-    .map(g => el("option", { value: g }, GENRES[g] || g)));
-
-  try {
-    const r = await fetch("api/status");
-    tv = r.ok && (await r.json()).tv === true;
-  } catch (e) {}
+  $("lang").append(...SF.data.languages.map(o => el("option", { value: o.code }, o.label)));
+  $("g").append(...SF.data.genres.map(g => el("option", { value: g }, SF.genreName(g))));
 
   state = readState();
   for (const f of FIELDS) $(f).value = state[f];

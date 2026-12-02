@@ -62,6 +62,21 @@ in
     };
   };
 
+  # The TV app is installed through webOS Developer Mode, whose session must be reset
+  # before it runs out or the TV uninstalls the app.
+  systemd.services.subtitle-finder-devmode = {
+    description = "Reset the TV's webOS Developer Mode session";
+    wants = [ "network-online.target" ];
+    after = [ "network-online.target" ];
+    startAt = "*-*-* 06:00:00";
+    environment.SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
+    serviceConfig = hardening // {
+      Type = "oneshot";
+      ExecStart = "${pkgs.python3.interpreter} -I ${./devmode.py} ${config.sops.secrets.subtitle-finder-tv.path}";
+    };
+  };
+  systemd.timers.subtitle-finder-devmode.timerConfig.RandomizedDelaySec = "1h";
+
   services.nginx.virtualHosts.subtitle-finder = {
     # By name over the tailnet (narvi, narvi.<tailnet>.ts.net), or by bare IP from the LAN.
     serverName = host;
