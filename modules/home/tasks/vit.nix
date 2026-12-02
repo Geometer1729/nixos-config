@@ -13,7 +13,7 @@ let
     gi = { action = ":inbox<Enter>"; description = "Inbox report"; };
     gs = { action = ":someday<Enter>"; description = "Someday report"; };
     gn = { action = ":next<Enter>"; description = "Next report"; };
-    ga = { action = ":agents<Enter>"; description = "Tasks with an OpenCode session"; };
+    ga = { action = ":agents<Enter>"; description = "Tasks in progress in OpenCode"; };
     gt = { action = ":startable<Enter>"; description = "Inbox and agent tasks to start"; };
   };
 in

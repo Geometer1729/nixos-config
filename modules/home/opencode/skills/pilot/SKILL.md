@@ -23,7 +23,7 @@ Collect these in one pass:
 - **Startable:** `task rc.verbose=nothing export startable`: the inbox and
   `+agent` tasks with no linked session.
 - **In progress:** `task rc.verbose=nothing export agents`: tasks with a linked
-  session. The `opencode` field lists links as space-separated
+  session, minus blocked and `+waiting` ones. The `opencode` field lists links as space-separated
   `<host>:<session ID>`; this machine's host is `uname -n`.
 - **Waiting:** `task rc.verbose=nothing export waiting`: things Brian waits on,
   such as his ready PRs.

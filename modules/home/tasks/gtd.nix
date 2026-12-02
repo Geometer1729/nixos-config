@@ -39,11 +39,12 @@ let
     gtdReports;
 
   gtdReports = {
-    # Everything with a linked OpenCode session (see opencode-start).
+    # Everything with a linked OpenCode session (see opencode-start), except
+    # what is blocked or waiting: those aren't in progress, whatever sessions they have.
     agents = {
-      description = "Tasks with an OpenCode session";
+      description = "Tasks with an OpenCode session, not blocked or waiting";
       columns = [ "id" "project" "description.count" "tags" "urgency" ];
-      filter = "status:pending opencode.any:";
+      filter = "status:pending -BLOCKED -waiting opencode.any:";
       sort = "urgency-";
     };
     # What could be handed to an agent: the inbox and +agent tasks, without a session yet.
