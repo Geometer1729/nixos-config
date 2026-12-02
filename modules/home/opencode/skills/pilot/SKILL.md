@@ -106,9 +106,9 @@ Sort everything into these groups, in this order:
    needs a new session or closing.
 6. **Start next:** the rest of startable, by urgency, minus these:
    - **One conf lane:** sessions in `~/conf` share one checkout, and
-     `just switch` changes the whole machine. While a conf session is working
-     or waiting on him, move other conf tasks to re-examine with the note
-     "queue into <session>".
+     `just switch` changes the whole machine, so concurrent conf work can't be
+     tested sanely. While a conf session is working or waiting on him, move
+     other conf tasks to re-examine with the note "start after <session>".
    - **Can't start:** a PR task needs a clone at `~/Code/work/<repo>`. If it's
      missing, move it to re-examine with that reason.
    - **Work focus** (step 1): put `+@work` tasks first; otherwise the rest
@@ -143,8 +143,19 @@ out, if any.
   OpenCode window, and prints the session ID. It resumes the task's live
   session instead of starting another unless given `--new`. On a voice call,
   then call `ios_voice_watch_session` for that session.
-- **Send work to a session:** `pilot_send_message`; use delivery `queue` for the
-  conf lane.
+- **New work gets a new session.** Don't pile it onto the end of an existing
+  session with `pilot_send_message` (queued or not): a long session costs more
+  usage and its context rots. Messaging a session is for steering the work it
+  already has.
+- **Queue behind the conf lane:** once he agrees, unlink the waiting task from
+  any session, then wait in a background shell for the running conf session's
+  task to close and start the next one with `opencode-start --task`:
+  ```sh
+  until [ "$(task _get <running uuid>.status)" = completed ]; do sleep 60; done
+  opencode-start --task <next uuid>
+  ```
+  If the running session has no task, ask him rather than guessing when it's
+  done.
 - **Make a planned item a task:** `task add "<description>" +next +agent
   +@work +@computer +@home`, with a project if one fits; imports carry the same
   tags. If the item has a Linear ID, the issue isn't assigned to him or isn't

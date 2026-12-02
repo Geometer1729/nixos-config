@@ -60,3 +60,7 @@ Especially if I mention something used to work there's a good chance it was brok
 ## Failures
 
 known failures (hopefully mostly warnings) are tracked in failures.md
+
+## Pushing
+
+It is usually appropriate to push as soon as a fix is confirmed (built, switched and checked); there is no need to ask first.
