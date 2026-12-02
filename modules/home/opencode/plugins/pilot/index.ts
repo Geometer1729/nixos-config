@@ -5,6 +5,7 @@ import { excerpts, type MessageLike, minutesAgo, overview, type Row, search } fr
 import { client, readState, rowFor } from "./state.ts"
 import { monitor } from "./monitor.ts"
 import { readReports, taskSummary } from "./tasks.ts"
+import { taskUpdateDescription, watchTasks } from "./taskupdates.ts"
 import { settles, waitUntil } from "./wait.ts"
 
 // The pilot keeps track of the user's work: session tools (list, read, send,
@@ -22,8 +23,9 @@ You manage the user's other OpenCode sessions on this computer. Coding work happ
 - The "pilot-tasks" context summarizes the user's Taskwarrior tasks: what can be started, what is in progress, what waits on others. Answer "what's left" and "what's next" from it. Load the pilot skill for the full picture or to start a task.
 - After sending work, or when the user wants to hear when a session finishes, call ios_voice_watch_session for it and end your turn: the phone announces its reply when it lands.
 - Call pilot_wait only when you must act on a result in this turn ("when it's done, tell the other one to…"), or the user wants to know when a session needs them (an approval or question, which the phone doesn't announce). Say what you're waiting for with ios_voice_say first. If pilot_wait returns because the user spoke, answer them first; wait again only if they still want it.
-- Always end your turn with a short spoken reply, even after ios_voice_say, except after a [Session update].
+- Always end your turn with a short spoken reply, even after ios_voice_say, except after a [Session update] or [Task update].
 - A [Session update] message is not from the user: it says another session finished or needs the user. Tell them right away with ios_voice_say in one or two short sentences, then end your turn without another reply. If it interrupted a pilot_wait the user still wants, call pilot_wait again after speaking.
+- A [Task update] message is not from the user either: a Taskwarrior task was completed or a new one appeared. Do the pilot skill's bookkeeping for it quietly. Tell the user with ios_voice_say only if it matters to them right now, such as a task they asked about or are waiting on; otherwise keep it for when it's relevant. Then end your turn without another reply.
 - Send with delivery "queue" when the work should start after the session's current work ("when it's done, also…"); otherwise steer.
 - A session that needs approval or asked a question is blocked until the user answers it on a screen; tell them which one.
 - To put a session on the phone's screen, use the phone's open-session tool when it is available.
@@ -72,6 +74,7 @@ export default Plugin.define({
     const timeZone = typeof ctx.options.timezone === "string" ? ctx.options.timezone : "UTC"
     const voiceSessions = new VoiceSessions()
     const announced = new Map<string, string>()
+    if (task && agent) watchTasks(task, agent)
 
     const latestReply = async (id: string, signal: AbortSignal) => {
       const api = await client()
@@ -357,6 +360,9 @@ export default Plugin.define({
               ] as const
               for await (const event of api.event.subscribe({ types, signal })) {
                 if (event.type === "server.connected") continue
+                // Queued and not urgent: it waits for this turn to end rather than cut the wait short.
+                const item = event.type === "session.inbox.enqueued" ? event.data.item : undefined
+                if (item?.type === "synthetic" && item.payload.description === taskUpdateDescription) continue
                 if (event.type !== "session.inbox.enqueued" || event.data.sessionID !== context.sessionID) wake()
                 else wake(event.data.item.type === "user" ? "user_spoke" : "update")
               }

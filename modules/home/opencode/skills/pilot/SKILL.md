@@ -168,3 +168,27 @@ out, if any.
 Done when a tool confirmed each action. Report what changed, and anything that
 failed with its error.
 
+## Task updates
+
+A `[Task update]` message is not from Brian: the pilot plugin sends it to the
+most recently used pilot session when Taskwarrior tasks were completed or new
+ones appeared (by anyone: Brian, an agent, or the import, via `task sync`).
+Daily routine tasks are left out. Each task comes with its UUID, project or
+Linear ID, and, for completed ones, its linked sessions (`<host>:<session ID>`)
+and, for new ones, its tags or "inbox". Handle it without asking:
+
+- **Completed:** for each linked session on this host, `pilot_read_session`
+  it. Archive it if it is idle with its last reply read (status `idle` or
+  `stopped`; `finished` or `failed` means unread):
+  `opencode api session.update --param sessionID=<id> -d '{"archived": true}'`.
+  Leave working, unread or waiting sessions alone and mention them. If another
+  task was queued behind this one (the conf lane), its background wait starts
+  it; otherwise suggest what to start next (step 3's "Start next").
+- **New:** link obvious sessions as in step 2. For an inbox task, suggest tags
+  (step 3's "Re-examine") without applying them.
+
+Then reply in a few lines: what you archived or linked, what needs him, and
+the one suggestion. Nothing to say (say, a task you completed yourself, its
+sessions already archived): reply with one short line. On a voice call the call
+guidance decides whether to speak it.
+

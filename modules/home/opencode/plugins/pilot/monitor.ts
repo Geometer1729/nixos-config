@@ -167,15 +167,18 @@ export class Monitor {
       return page && excerpts(page.data as unknown as MessageLike[], 300).find((text) => !text.startsWith("Agent: (no text)"))
     }))
     // Steered: a queued update would wait out a running pilot_wait, which ends on
-    // its arrival so the next step reads it. Resumed, so an idle session wakes.
-    await api.session.synthetic({
-      sessionID: voice.sessionID,
-      text: updateText(found, replies),
-      description: "Session update",
-      delivery: "steer",
-      resume: true,
-    }, { signal })
+    // its arrival so the next step reads it.
+    await wake(api, { sessionID: voice.sessionID, text: updateText(found, replies), description: "Session update", delivery: "steer" }, signal)
   }
+}
+
+/** Hands a session a message that is not from the user; resumed, so an idle session wakes to read it. */
+export async function wake(
+  api: OpenCodeClient,
+  message: { sessionID: string; text: string; description: string; delivery: "steer" | "queue" },
+  signal: AbortSignal,
+) {
+  await api.session.synthetic({ ...message, resume: true }, { signal })
 }
 
 // One monitor per server process; global plugins are instantiated per location.

@@ -11,6 +11,9 @@ type SessionInfo = Awaited<ReturnType<OpenCodeClient["session"]["get"]>>
 // notifications plugin does. Only this process's own server is accepted.
 let shared: Promise<OpenCodeClient> | undefined
 
+/** This process is not the shared OpenCode service (e.g. `opencode run`), and never will be. */
+export class ForeignProcess extends Error {}
+
 export function client(): Promise<OpenCodeClient> {
   shared ??= (async () => {
     const endpoint = await Service.discover()
@@ -18,7 +21,7 @@ export function client(): Promise<OpenCodeClient> {
     const headers = Service.headers({ url: endpoint.url, ...(endpoint.auth ? { auth: endpoint.auth } : {}) })
     const made = OpenCode.make({ baseUrl: endpoint.url, headers: headers ?? {} })
     const info = await made.server.info({ signal: AbortSignal.timeout(5000) })
-    if (info.pid !== process.pid) throw new Error("Pilot tools only work on the shared OpenCode service")
+    if (info.pid !== process.pid) throw new ForeignProcess("Pilot tools only work on the shared OpenCode service")
     return made
   })()
   shared.catch(() => { shared = undefined })
