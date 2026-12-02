@@ -220,7 +220,9 @@ listings into the parent context.
 
 After local checks pass, run `just deploy switch narvi gimli` from the update
 worktree. This deploys the update worktree directly to `narvi` and `gimli`;
-`durin` already runs it from `just switch`. Confirm
+`durin` already runs it from `just switch`. `deploy` exits 0 when a unit fails
+during activation (it still sets the boot profile), so read its output for
+`the following units failed` rather than relying on the exit status. Confirm
 that Narvi activated the expected update-worktree system, then reboot it and
 verify the running kernel and that `systemctl --failed` reports no failed units.
 Activation never restarts `tailscaled` (see `modules/nixos/tailscale.nix`), so
