@@ -3,7 +3,7 @@ let
   cfg = config.tasks.dailies;
 in
 {
-  options.tasks.dailies.enable = lib.mkEnableOption "creating daily tasks from the wiki's recur.md";
+  options.tasks.dailies.enable = lib.mkEnableOption "creating daily and weekly tasks from the wiki's recur.md";
 
   config = lib.mkMerge [
     {
@@ -15,7 +15,7 @@ in
     (lib.mkIf cfg.enable {
       systemd.user.services.task-dailies = {
         Unit = {
-          Description = "Create today's daily tasks";
+          Description = "Create today's routine tasks";
           After = [ "network-online.target" ];
         };
         Service = {
@@ -26,7 +26,7 @@ in
       };
 
       systemd.user.timers.task-dailies = {
-        Unit.Description = "Create daily tasks after midnight";
+        Unit.Description = "Create routine tasks after midnight";
         Timer = {
           OnCalendar = "*-*-* 01:00:00 America/New_York";
           Persistent = true;

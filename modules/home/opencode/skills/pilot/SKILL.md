@@ -173,7 +173,7 @@ failed with its error.
 A `[Task update]` message is not from Brian: the pilot plugin sends it to the
 most recently used pilot session when Taskwarrior tasks were completed or new
 ones appeared (by anyone: Brian, an agent, or the import, via `task sync`).
-Daily routine tasks are left out. Each task comes with its UUID, project or
+Routine tasks from `recur.md` (daily and weekly) are left out. Each task comes with its UUID, project or
 Linear ID, and, for completed ones, its linked sessions (`<host>:<session ID>`)
 and, for new ones, its tags or "inbox". Handle it without asking:
 
