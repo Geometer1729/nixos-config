@@ -179,9 +179,10 @@ export class Monitor {
 }
 
 // One monitor per server process; global plugins are instantiated per location.
-// A code reload replaces it.
-const generation = Symbol("voice monitor generation")
-const host = globalThis as typeof globalThis & { __confOpenCodeVoiceMonitor?: { generation: symbol; monitor: Monitor } }
+// A code reload replaces it. OpenCode evaluates a plugin's modules again each
+// time it boots a location; only a new build changes their store path.
+const generation = import.meta.url
+const host = globalThis as typeof globalThis & { __confOpenCodeVoiceMonitor?: { generation: string; monitor: Monitor } }
 
 export function monitor(): Monitor {
   const existing = host.__confOpenCodeVoiceMonitor

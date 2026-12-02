@@ -17,7 +17,11 @@ import { inside, muteFile, mutedUntil } from "./mute.ts"
 
 const exec = promisify(execFile)
 const report = (error: unknown) => console.error("OpenCode waiting notification:", error)
-const moduleID = Symbol("notification plugin generation")
+// OpenCode evaluates a plugin's modules again each time it boots a location,
+// from the same immutable store path; only a new build changes the path. So the
+// path identifies a code generation. A symbol per evaluation restarted the
+// presence server on every boot, dropping every TUI for a second.
+const moduleID = import.meta.url
 // browse's relay has no events; poll it while an agent could be blocked in handoff().
 const handoffPollMs = 3000
 
@@ -136,7 +140,7 @@ async function run({ command, focusCommand, browseCommand, workDirectory, quietA
 }
 
 interface Shared {
-  moduleID: symbol
+  moduleID: string
   owners: Set<symbol>
   controller: AbortController
   task: Promise<void>

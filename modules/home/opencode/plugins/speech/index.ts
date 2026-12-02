@@ -17,7 +17,9 @@ const description = [
   "Switching away or pressing Escape stops it. Returns immediately.",
 ].join(" ")
 
-const generation = Symbol("speech plugin generation")
+// OpenCode evaluates a plugin's modules again each time it boots a location;
+// only a new build changes their store path.
+const generation = import.meta.url
 const loaded = performance.now()
 
 // Global plugins run once per location, but every location shares this process's
@@ -26,7 +28,7 @@ const loaded = performance.now()
 // It plays on the server's machine, so a TUI attached from another machine would
 // make it speak here. Supporting that means sending that TUI the audio instead.
 interface Shared {
-  generation: symbol
+  generation: string
   loaded: number
   speaker: Speaker
   // Each location's emitter; an event from any of them reaches every TUI.

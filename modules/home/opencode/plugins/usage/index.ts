@@ -10,9 +10,11 @@ import { claudeAccount, claudeUsage, codexUsage, FetchError, fetchJSON, interval
 
 const readJSON = (file: string): Promise<unknown> => readFile(file, "utf8").then(JSON.parse).catch(() => undefined)
 
-const generation = Symbol("AI usage plugin generation")
+// OpenCode evaluates a plugin's modules again each time it boots a location;
+// only a new build changes their store path.
+const generation = import.meta.url
 interface Shared {
-  generation: symbol
+  generation: string
   contexts: Set<Plugin.Context>
   controller: AbortController
   task: Promise<void>

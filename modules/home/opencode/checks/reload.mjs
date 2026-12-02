@@ -32,10 +32,13 @@ delete env.OPENCODE_DISABLE_FILEWATCHER
 const cli = (...args) => execFileSync("opencode", args, { env, cwd: root, encoding: "utf8", timeout: 20000 })
 try {
   await Promise.all([mkdir(config, { recursive: true }), mkdir(env.HOME), mkdir(env.XDG_RUNTIME_DIR)])
+  const evaluations = join(root, "evaluations")
   const generation = async (version) => {
     const target = join(root, `package-${version}`)
     await mkdir(target)
-    await writeFile(join(target, "index.js"), `export default { id: "test.reload", setup() { return () => {} } } // ${version}\n`)
+    await writeFile(join(target, "index.js"), `import { appendFileSync } from "node:fs"
+appendFileSync(${JSON.stringify(evaluations)}, import.meta.url + "\\n")
+export default { id: "test.reload", setup() { return () => {} } } // ${version}\n`)
     // Home Manager replaces the configuration symlink on each generation.
     // Plugin registrations point directly to the immutable package, with no
     // auto-discovery aliases that could load duplicate plugin IDs.
@@ -77,6 +80,11 @@ try {
   // service's home directory, regardless of the CLI's working directory.
   await check(env.HOME, second)
   await check(root, second)
+  // OpenCode evaluates a plugin again for each location it boots. The plugins
+  // key their shared state by import.meta.url, so it must name the code: a
+  // per-load URL would make every boot look like a code reload.
+  const urls = (await readFile(evaluations, "utf8")).trim().split("\n")
+  assert.deepEqual([...new Set(urls.filter((url) => url.includes("/package-2/")))], [pathToFileURL(join(second, "index.js")).href])
   console.log("Plugin reload passed: new generation remains active after symlink replacement and location eviction.")
 } finally {
   try { cli("service", "stop") } finally { await rm(root, { recursive: true }) }
