@@ -77,6 +77,18 @@ in
   };
   systemd.timers.subtitle-finder-devmode.timerConfig.RandomizedDelaySec = "1h";
 
+  # The TV app: a launcher for tv.html, installed through Developer Mode. Run from a
+  # workstation, not installed here; see tvapp/subtitle-finder-tvapp.sh.
+  scripts.subtitle-finder-tvapp = {
+    directory = ./tvapp;
+    enable = false;
+    extras = with pkgs; [ ares-cli imagemagick ];
+    runtimeEnv = {
+      TVAPP_SRC = "${./tvapp}";
+      ICON_FONT = "${pkgs.noto-fonts-cjk-sans-static}/share/fonts/opentype/noto-cjk/NotoSansCJK-Bold.ttc";
+    };
+  };
+
   services.nginx.virtualHosts.subtitle-finder = {
     # By name over the tailnet (narvi, narvi.<tailnet>.ts.net), or by bare IP from the LAN.
     serverName = host;

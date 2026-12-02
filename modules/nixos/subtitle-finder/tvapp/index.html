@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Subtitle Finder</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0e0e0e; color: #eee; font: 32px system-ui, sans-serif; }
+  body { display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div id="msg">Loading…</div>
+<script>
+// The app is only a launcher: the page itself lives on narvi, so updates need no reinstall.
+// package.sh fills in narvi's address: the TV's DNS doesn't resolve "narvi".
+const SITE = "http://__SITE_HOST__/subs/tv.html";
+const msg = document.getElementById("msg");
+
+async function go() {
+  msg.textContent = "Loading…";
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 8000);
+    // no-cors: only reachability matters, and an unreachable host still rejects.
+    await fetch(SITE, { mode: "no-cors", cache: "no-store", signal: ctl.signal });
+    clearTimeout(timer);
+    location.replace(SITE);
+  } catch (e) {
+    msg.textContent = "";
+    msg.append("Can't reach narvi.", document.createElement("br"), "OK tries again, Back exits.");
+  }
+}
+
+document.addEventListener("keydown", e => {
+  if (e.keyCode === 13) go();
+  else if (e.keyCode === 461 || e.keyCode === 27) {
+    if (window.PalmSystem && PalmSystem.platformBack) PalmSystem.platformBack();
+    else window.close();
+  }
+});
+go();
+</script>
+</body>
+</html>
