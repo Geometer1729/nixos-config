@@ -14,5 +14,4 @@ When the current state is brand new this can go without saying,
 If not describe what exists currently.
 
 Next describe the issue and start working with me on a plan.
-Usually the grill me skill is apropriate here.
 
