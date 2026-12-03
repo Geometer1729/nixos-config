@@ -1,6 +1,6 @@
 # Mirrors notifications between desktops. Each host mirrors only the
 # notifications that originate on it, over an SSH-forwarded peer session bus.
-{ lib, osConfig, pkgs, ... }:
+{ config, lib, osConfig, pkgs, ... }:
 let
   desktops = [ "durin" "gimli" ];
   peers = lib.remove osConfig.networking.hostName desktops;
@@ -19,16 +19,7 @@ let
     "notify-sync-tunnel-${peer}" = {
       Unit.Description = "Forward ${peer}'s session bus for notify-sync";
       Service = {
-        ExecStart = lib.concatStringsSep " " [
-          "${pkgs.openssh}/bin/ssh -N"
-          "-o BatchMode=yes"
-          "-o ExitOnForwardFailure=yes"
-          "-o ServerAliveInterval=10"
-          "-o ServerAliveCountMax=3"
-          "-o StreamLocalBindUnlink=yes"
-          "-L ${socket peer}:%t/bus"
-          peer
-        ];
+        ExecStart = "${lib.getExe config.scripts.notify-sync.packages.notify-sync-tunnel} ${peer} ${socket peer} %t/bus";
         Restart = "always";
         RestartSec = 10;
       };
@@ -58,6 +49,12 @@ let
   };
 in
 {
+  scripts.notify-sync = {
+    directory = ./.;
+    enable = false;
+    extras = [ pkgs.netcat ];
+  };
+
   # A click on a mirror can't reach the app, so it only dismisses (both copies).
   services.mako.settings."desktop-entry=notify-sync".on-button-left = "dismiss";
 
