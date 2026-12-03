@@ -12,7 +12,8 @@
 #   failure a failed unit (check-failed-services): a plan session in ~/conf
 #   notes   anything else: a plan session in ~/conf that reads the task's notes
 # A routed task resumes its live session instead, unless --new.
-# --task links the session to the task: <host>:<session> in its opencode UDA.
+# --task links the session to the task: <host>:<session> in its opencode UDA,
+# and a routed worktree to it: <host>:<directory> in its worktrees UDA.
 # Prints the session ID after jumping to it.
 
 fail() {
@@ -98,6 +99,17 @@ link() {
   task rc.verbose=nothing rc.confirmation=off "$task_uuid" modify "opencode:${links:+$links }$host:$1"
 }
 
+# Worktrees belong to tasks: the task keeps its worktree while it is open, and
+# the pilot prunes it once the task closes. A branch naming the task's Linear
+# ID claims it anyway; recording it covers PR branches and renamed ones.
+claim() {
+  [[ -n $task_uuid ]] || return 0
+  local claimed
+  claimed=$(task _get "$task_uuid.worktrees")
+  [[ " $claimed " != *" $host:$1 "* ]] || return 0
+  task rc.verbose=nothing rc.confirmation=off "$task_uuid" modify "worktrees:${claimed:+$claimed }$host:$1"
+}
+
 # Jumps to the task's newest live session on this host, after dropping dead
 # links. Other hosts' links are left alone: only their own server can tell.
 resume_linked() {
@@ -164,6 +176,7 @@ route_ticket() {
   issue=$(linearis issues read "$linear") || fail "Could not read Linear issue $linear."
   branch=$(jq -er .branchName <<<"$issue")
   dir=$(worktree "${repo:-$work/grim-monolith}" "$branch")
+  claim "$dir"
   if [[ $(jq -r '.state.name | ascii_downcase' <<<"$issue") != "in progress" ]]; then
     linearis issues update "$linear" --status "In Progress" >/dev/null
   fi
@@ -187,6 +200,7 @@ route_pr() {
   git -C "$repo" fetch --quiet origin "$branch" ||
     fail "Branch $branch of $slug isn't on origin (a fork's PR?)."
   dir=$(worktree "$repo" "$branch")
+  claim "$dir"
   resume "$(newest_in "$dir")"
   agent=plan
   # task-import already formats it: "<repo>#<n>: <title>", or "Review ..." for reviews.

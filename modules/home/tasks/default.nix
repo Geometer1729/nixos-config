@@ -18,6 +18,12 @@
         # Marks linked tasks in reports' opencode.indicator column.
         indicator = "◆";
       };
+      # Worktrees the task claims besides those whose branch names its Linear ID,
+      # as space-separated <host>:<directory>; see opencode-start and the pilot plugin.
+      uda.worktrees = {
+        type = "string";
+        label = "Worktrees";
+      };
     };
   };
 

@@ -1,4 +1,4 @@
-import { homedir } from "node:os"
+import { homedir, hostname } from "node:os"
 import { basename, join } from "node:path"
 
 import { Plugin } from "@opencode/plugin"
@@ -8,9 +8,11 @@ import { excerpts, type MessageLike, minutesAgo, overview, type Row, search } fr
 import { client, readState, rowFor, unarchivedRoots } from "./state.ts"
 import { monitor } from "./monitor.ts"
 import { readReports, taskSummary } from "./tasks.ts"
-import { taskUpdateDescription, watchTasks } from "./taskupdates.ts"
+import { exportTasks, taskUpdateDescription, watchTasks } from "./taskupdates.ts"
 import { settles, waitUntil } from "./wait.ts"
-import { freeBytes, keeps, listWorktrees, openSessions, type Places, prune, within, type Worktree } from "./worktrees.ts"
+import {
+  claims, closedSessions, freeBytes, isOpen, keeps, listWorktrees, openSessions, type Places, prune, taskLabel, within, type Worktree,
+} from "./worktrees.ts"
 
 // The pilot keeps track of the user's work: session tools (list, read, send,
 // wait) for the pilot agent and phone calls, and on a call, a live overview of
@@ -29,7 +31,7 @@ You manage the user's other OpenCode sessions on this computer. Coding work happ
 - Call pilot_wait only when you must act on a result in this turn ("when it's done, tell the other one to…"), or the user wants to know when a session needs them (an approval or question, which the phone doesn't announce). Say what you're waiting for with ios_voice_say first. If pilot_wait returns because the user spoke, answer them first; wait again only if they still want it.
 - Always end your turn with a short spoken reply, even after ios_voice_say, except after a [Session update] or [Task update].
 - A [Session update] message is not from the user: it says another session finished or needs the user. Tell them right away with ios_voice_say in one or two short sentences, then end your turn without another reply. If it interrupted a pilot_wait the user still wants, call pilot_wait again after speaking.
-- A [Task update] message is not from the user either: a Taskwarrior task was completed or a new one appeared. Do the pilot skill's bookkeeping for it quietly. Tell the user with ios_voice_say only if it matters to them right now, such as a task they asked about or are waiting on; otherwise keep it for when it's relevant. Then end your turn without another reply.
+- A [Task update] message is not from the user either: a Taskwarrior task was completed, deleted, or a new one appeared. Do the pilot skill's bookkeeping for it quietly. Tell the user with ios_voice_say only if it matters to them right now, such as a task they asked about or are waiting on; otherwise keep it for when it's relevant. Then end your turn without another reply.
 - Send with delivery "queue" when the work should start after the session's current work ("when it's done, also…"); otherwise steer.
 - A session that needs approval or asked a question is blocked until the user answers it on a screen; tell them which one.
 - To put a session on the phone's screen, use the phone's open-session tool when it is available.
@@ -338,26 +340,71 @@ export default Plugin.define({
 
       add({
         name: "pilot_worktrees",
-        description: "List the worktrees of the user's work repositories (OpenCode's and ~/Code/work/wts) and what keeps each: uncommitted or untracked files, commits not on origin's default branch, unarchived sessions (with their status), archived sessions still open in a TUI. With prune: true, also remove every worktree nothing keeps, delete its branch, and report the space freed.",
+        description: "List the worktrees of the user's work repositories (OpenCode's and ~/Code/work/wts) and what keeps each: open tasks claiming it (Linear ID in the branch, or the task's worktrees UDA), uncommitted or untracked files, commits not on origin's default branch, unarchived sessions (with their status), archived sessions still open in a TUI. With prune: true, also remove every worktree nothing keeps, delete its branch if merged, and report the space freed. With closed (UUIDs of completed or deleted tasks), first archive those tasks' idle sessions: linked ones, and those in worktrees they claimed; then prune.",
         input: {
           type: "object",
-          properties: { prune: { type: "boolean", description: "Remove the worktrees nothing keeps. Default false: only list." } },
+          properties: {
+            prune: { type: "boolean", description: "Remove the worktrees nothing keeps. Default false: only list." },
+            closed: {
+              type: "array",
+              items: { type: "string" },
+              description: "UUIDs of tasks just completed or deleted: archive their idle sessions, then prune.",
+            },
+          },
           additionalProperties: false,
         },
         execute: async (raw, context) => {
           if (!places) return json({ error: "The pilot plugin needs the git and workDirectory options for worktrees." })
+          const input = raw as Input
+          const closedIDs = Array.isArray(input.closed) ? input.closed.filter((id): id is string => typeof id === "string" && !!id.trim()) : []
           const api = await client()
           const signal = context.signal
-          const [{ worktrees, warnings }, roots] = await Promise.all([listWorktrees(places, signal), unarchivedRoots(api, signal)])
+          const host = hostname()
+          const [{ worktrees, warnings }, roots, tasks] = await Promise.all([
+            listWorktrees(places, signal),
+            unarchivedRoots(api, signal),
+            task
+              ? exportTasks(task, signal).catch((error: Error) => {
+                warnings.push(`Taskwarrior tasks could not be read, so every worktree is kept: ${error.message}`)
+                return undefined
+              })
+              : Promise.resolve(undefined),
+          ])
+          const openTasks = tasks?.filter(isOpen) ?? []
+          for (const worktree of worktrees) {
+            if (tasks) worktree.tasks = openTasks.filter((item) => claims(item, worktree, host)).map(taskLabel)
+          }
+
+          // Closing tasks archives their idle sessions before the prune.
+          const closed = closedIDs.flatMap((id) => tasks?.find((item) => item.uuid === id && !isOpen(item)) ?? [])
+          const notClosed = closedIDs.filter((id) => !closed.some((item) => item.uuid === id))
+          const candidates = new Set(closedSessions(closed, openTasks, worktrees,
+            roots.map((session) => ({ id: session.id, directory: session.location.directory })), host))
           const matched = new Map(worktrees.map((worktree) => [worktree.directory,
             roots.filter((session) => within(session.location.directory, worktree.directory))]))
-          const ids = [...matched.values()].flat().map((session) => session.id)
+          const ids = [...new Set([...[...matched.values()].flat().map((session) => session.id), ...candidates])]
           const state = ids.length ? await readState(api, signal, { limit: 0, include: ids }) : undefined
+          const statusOf = (id: string) => (state && rowFor(state, id)?.status) ?? "idle"
+          const archived: { id: string; title: string }[] = []
+          const left: { id: string; title: string; status: string }[] = []
+          for (const session of roots.filter((item) => candidates.has(item.id))) {
+            const title = session.title ?? ""
+            // Working, waiting on the user, or a result they haven't read: theirs to look at first.
+            if (statusOf(session.id) !== "idle") {
+              left.push({ id: session.id, title, status: statusOf(session.id) })
+              continue
+            }
+            await api.session.update({ sessionID: session.id, archived: true }, { signal }).then(
+              () => archived.push({ id: session.id, title }),
+              (error: Error) => left.push({ id: session.id, title, status: `archiving failed: ${error.message}` }),
+            )
+          }
+          const gone = new Set(archived.map((session) => session.id))
           for (const worktree of worktrees) {
-            worktree.sessions = (matched.get(worktree.directory) ?? []).map((session) => ({
+            worktree.sessions = (matched.get(worktree.directory) ?? []).filter((session) => !gone.has(session.id)).map((session) => ({
               id: session.id,
               title: session.title ?? "",
-              status: (state && rowFor(state, session.id)?.status) ?? "idle",
+              status: statusOf(session.id),
             }))
           }
           // An archived session can still be open in a TUI, where a prompt would fail on its missing directory.
@@ -380,7 +427,13 @@ export default Plugin.define({
             ...(worktree.open?.length ? { open_in_tui: worktree.open } : {}),
             keeps: keeps(worktree),
           })
-          if ((raw as Input).prune !== true) return json({ worktrees: worktrees.map(describeTree), ...(warnings.length ? { warnings } : {}) })
+          const closing = {
+            ...(closedIDs.length ? { archived, left_unarchived: left } : {}),
+            ...(notClosed.length ? { not_closed: notClosed.map((id) => `${id}: not a completed or deleted task, so nothing of it was archived`) } : {}),
+          }
+          if (input.prune !== true && !closedIDs.length) {
+            return json({ worktrees: worktrees.map(describeTree), ...(warnings.length ? { warnings } : {}) })
+          }
 
           const before = await freeBytes(places.work)
           const removed: { directory: string; branch: string | null; branch_deleted: boolean }[] = []
@@ -401,6 +454,7 @@ export default Plugin.define({
           }
           const freed = Math.max(0, await freeBytes(places.work) - before)
           return json({
+            ...closing,
             removed,
             freed_gb: Math.round(freed / 1e8) / 10,
             ...(failed.length ? { failed } : {}),

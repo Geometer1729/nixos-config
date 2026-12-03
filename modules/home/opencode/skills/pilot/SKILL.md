@@ -28,7 +28,7 @@ You should keep coming back to this and always be helping me adress the next pri
 - Again suggest ones to start as they finish or at the start of the work day
 
 3. Bookkeeping should be taken care of
-- sessions paired to tasks where possible
+- sessions and worktrees paired to tasks where possible
 - no finished worktrees left behind
 - inbox empty (never tag without approval but suggest tags)
 - If it's > 4:30pm an update post is in the works or posted
@@ -80,6 +80,15 @@ Search is fuzzy (`BRD-13` also returns `BRD-135`), so check titles yourself.
 - **Likely but not obvious:** for example a title that mentions the ID without
   starting with it (`BRD-22 implementation plan`), or a session in the task's
   worktree under another title. List these and ask before linking.
+
+A worktree a task's session works in belongs to the task too. If its branch
+doesn't name the task's Linear ID and the task's `worktrees` field doesn't list
+it (an agent made it mid-session, say), propose recording it, the way
+`opencode` lists sessions:
+```sh
+claimed=$(task _get <uuid>.worktrees)
+task rc.verbose=nothing rc.confirmation=off <uuid> modify "worktrees:${claimed:+$claimed }$(uname -n):<directory>"
+```
 
 Done when every startable task with a Linear ID, PR or failed unit has been
 checked, and each candidate is linked or asked about.
@@ -173,25 +182,33 @@ failed with its error.
 
 ## Worktrees
 
-A worktree of a work repository can go once losing it costs nothing: no
-uncommitted or untracked files, its HEAD already on origin's default branch, and
-no unarchived session in it, and no archived one still open in a TUI.
-`pilot_worktrees` with `prune: true` removes each
-one nothing keeps, with its branch, and lists the rest with what keeps them.
-Prune without asking, and say what went and the space freed.
+Worktrees belong to tasks, not sessions; one task can have several (BRD-204
+has one in grim-monolith and one in darksteel-forge). An open task (pending or
+waiting) keeps every worktree it claims: one whose branch names its Linear ID
+(`brd-204` as a whole token, so not `brd-2041`), or one its `worktrees` field
+lists. Closing the task archives its sessions and prunes its worktrees
+together (Task updates).
+
+Otherwise a worktree can go once losing it costs nothing: no uncommitted or
+untracked files, its HEAD already on origin's default branch, no unarchived
+session in it, and no archived one still open in a TUI. `pilot_worktrees` with
+`prune: true` removes each one nothing keeps, with its branch if merged, and
+lists the rest with what keeps them. Prune without asking, and say what went
+and the space freed.
 
 For each worktree still kept:
-- **Only by sessions, all `idle` or `interrupted` and linked to no task:**
-  propose archiving them, then prune again.
-- **Only by other sessions:** that's live work; leave it. Its sessions get
-  archived when their task completes (Task updates), and the next prune takes it.
+- **By an open task:** live work; leave it.
+- **By sessions, with no open task claiming it:** if one of those sessions
+  belongs to a task, propose recording the worktree on it (step 2). Otherwise
+  put it under Re-examine: make it a task, or archive its sessions so the next
+  prune takes it.
 - **By archived sessions still open in a TUI:** Brian may still use them; leave
   it. It goes at a prune after he closes their tabs.
-- **"could not tell which sessions a TUI has open":** the notifications plugin
-  isn't running, so nothing was pruned. Say so.
-- **By files or commits, with no session working in it:** put it under
-  Re-examine with what would be lost: the changed files, or the commits not on
-  origin. Never force a removal on your own; Brian decides.
+- **"could not tell which sessions a TUI has open" or "could not read
+  Taskwarrior tasks":** nothing was pruned. Say why.
+- **By files or commits, with no open task and no session working in it:** put
+  it under Re-examine with what would be lost: the changed files, or the commits
+  not on origin. Never force a removal on your own; Brian decides.
 
 Done when the prune ran and each kept worktree is left as live work or put
 under Re-examine.
@@ -199,20 +216,23 @@ under Re-examine.
 ## Task updates
 
 A `[Task update]` message is not from Brian: the pilot plugin sends it to the
-most recently used pilot session when Taskwarrior tasks were completed or new
-ones appeared (by anyone: Brian, an agent, or the import, via `task sync`).
-Routine tasks from `recur.md` (daily and weekly) are left out. Each task comes with its UUID, project or
-Linear ID, and, for completed ones, its linked sessions (`<host>:<session ID>`)
-and, for new ones, its tags or "inbox". Handle it without asking:
+most recently used pilot session when Taskwarrior tasks were completed or
+deleted, or new ones appeared (by anyone: Brian, an agent, or the import, via
+`task sync`). Routine tasks from `recur.md` (daily and weekly) are left out.
+Each task comes with its UUID, project or Linear ID, and, for closed ones,
+whether it was completed or deleted and its linked sessions
+(`<host>:<session ID>`), and, for new ones, its tags or "inbox". Handle it
+without asking:
 
-- **Completed:** for each linked session on this host, `pilot_read_session`
-  it. Archive it if it is idle with its last reply read (status `idle` or
-  `stopped`; `finished` or `failed` means unread):
-  `opencode api session.update --param sessionID=<id> -d '{"archived": true}'`.
-  Leave working, unread or waiting sessions alone and mention them. Then prune
-  worktrees (Worktrees below). If another
-  task was queued behind this one (the conf lane), its background wait starts
-  it; otherwise suggest what to start next (step 3's "Start next").
+- **Closed** (completed or deleted alike): call `pilot_worktrees` with
+  `closed` set to their UUIDs. It archives each one's idle sessions on this
+  host: the linked ones, and any in a worktree it claimed that no open task
+  still claims. Then it prunes, so those worktrees go unless files, commits, a
+  session a TUI has open, or another task keep them. It leaves working, unread
+  or waiting sessions unarchived (`left_unarchived`); mention those, and any
+  kept worktree of the closed task with what keeps it. If another task was
+  queued behind this one (the conf lane), its background wait starts it;
+  otherwise suggest what to start next (step 3's "Start next").
 - **New:** link obvious sessions as in step 2. For an inbox task, suggest tags
   (step 3's "Re-examine") without applying them.
 

@@ -8,7 +8,7 @@ import { clean, truncate } from "./overview.ts"
 import { client, ForeignProcess } from "./state.ts"
 
 // Wakes the user's pilot session with a [Task update] when a Taskwarrior task is
-// completed or a new one appears, whoever made the change: the user, an agent, or
+// completed or deleted, or a new one appears, whoever made the change: the user, an agent, or
 // the import on narvi, whose tasks arrive here through `task sync`. Hooks would
 // miss synced changes, so this compares `task export` snapshots. It polls: even
 // read-only task commands write to the database, so watching the file would
@@ -33,29 +33,32 @@ export interface TaskRecord {
   /** Linked sessions, space-separated `<host>:<session ID>`. */
   opencode?: string
   linearidentifier?: string
+  /** Claimed worktrees, space-separated `<host>:<directory>`. */
+  worktrees?: string
 }
 
 export interface TaskChanges {
-  completed: TaskRecord[]
+  /** Completed or deleted: either way its sessions and worktrees are done with. */
+  closed: TaskRecord[]
   added: TaskRecord[]
 }
 
 const open = (status: string | undefined) => status === "pending" || status === "waiting"
 
-/** Tasks completed since the previous snapshot (UUID → status), and tasks new to it that are open. */
+/** Tasks completed or deleted since the previous snapshot (UUID → status), and tasks new to it that are open. */
 export function taskChanges(previous: ReadonlyMap<string, string>, current: readonly TaskRecord[]): TaskChanges {
-  const completed: TaskRecord[] = []
+  const closed: TaskRecord[] = []
   const added: TaskRecord[] = []
   for (const task of current) {
     if (task.routine) continue
     const before = previous.get(task.uuid)
     if (before === undefined) {
       if (open(task.status)) added.push(task)
-    } else if (open(before) && task.status === "completed") {
-      completed.push(task)
+    } else if (open(before) && (task.status === "completed" || task.status === "deleted")) {
+      closed.push(task)
     }
   }
-  return { completed, added }
+  return { closed, added }
 }
 
 /** The pilot skill's inbox: no next, someday or waiting tag. */
@@ -69,9 +72,9 @@ function item(task: TaskRecord, extra: (string | undefined)[]): string {
 export function taskUpdateText(changes: TaskChanges): string {
   return [
     "[Task update] Not from the user: their Taskwarrior tasks changed.",
-    ...(changes.completed.length ? [
-      "Completed:",
-      ...changes.completed.map((task) => item(task, [task.opencode ? `sessions ${task.opencode}` : "no session"])),
+    ...(changes.closed.length ? [
+      "Closed:",
+      ...changes.closed.map((task) => item(task, [task.status, task.opencode ? `sessions ${task.opencode}` : "no session"])),
     ] : []),
     ...(changes.added.length ? [
       "New:",
@@ -144,10 +147,10 @@ export class TaskWatcher {
       return
     }
     const changes = taskChanges(previous, tasks)
-    if (changes.completed.length || changes.added.length) {
+    if (changes.closed.length || changes.added.length) {
       const sessionID = await pilotSession(api, this.agent, signal)
       if (!sessionID) {
-        console.error(`OpenCode pilot task updates: no ${this.agent} session; dropped ${changes.completed.length} completed and ${changes.added.length} new`)
+        console.error(`OpenCode pilot task updates: no ${this.agent} session; dropped ${changes.closed.length} closed and ${changes.added.length} new`)
       } else {
         // Queued: not urgent enough to cut into what the pilot is doing for the user.
         await wake(api, { sessionID, text: taskUpdateText(changes), description: taskUpdateDescription, delivery: "queue" }, signal)

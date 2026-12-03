@@ -4,12 +4,13 @@ import { readdirSync, statSync } from "node:fs"
 import { dirname, isAbsolute, join, relative, sep } from "node:path"
 import { promisify } from "node:util"
 
-// The worktrees of the user's work repositories, and what keeps each one. A
-// worktree can go when losing it costs nothing, so it can be recreated in a
-// moment: no uncommitted or untracked files, a HEAD already on origin's default
-// branch, and no unarchived session in it, nor an archived one a TUI still has
-// open (prompting it would fail on the missing directory). The pilot archives
-// finished sessions; once a worktree has none left, it prunes it here.
+// The worktrees of the user's work repositories, and what keeps each one.
+// Worktrees belong to tasks: an open Taskwarrior task keeps every worktree it
+// claims, and closing the task archives its sessions and prunes them together.
+// A worktree can otherwise go when losing it costs nothing, so it can be
+// recreated in a moment: no uncommitted or untracked files, a HEAD already on
+// origin's default branch, and no unarchived session in it, nor an archived one
+// a TUI still has open (prompting it would fail on the missing directory).
 
 const run = promisify(execFile)
 
@@ -58,15 +59,79 @@ export interface Worktree extends Entry {
   sessions: SessionFact[]
   /** IDs of the sessions in it that some TUI has open, archived or not; absent when that's unknown. */
   open?: string[]
+  /** Open tasks claiming it, as labels; absent when the tasks couldn't be read. */
+  tasks?: string[]
   /** Inspecting it failed, so nothing is known about its files. */
   error?: string
 }
+
+/** The fields of `task export` that claim worktrees. */
+export interface ClaimingTask {
+  uuid: string
+  status: string
+  description: string
+  linearidentifier?: string
+  /** Claimed worktrees, space-separated `<host>:<directory>`, like the opencode UDA's sessions. */
+  worktrees?: string
+  /** Linked sessions, space-separated `<host>:<session ID>`. */
+  opencode?: string
+}
+
+/** The task's linked sessions on this host. */
+export const linkedSessions = (task: ClaimingTask, host: string) =>
+  (task.opencode ?? "").split(/\s+/).filter((entry) => entry.startsWith(`${host}:`)).map((entry) => entry.slice(host.length + 1))
+
+/**
+ * The unarchived sessions closing these tasks archives: each one's linked
+ * sessions, and every session in a worktree it claimed that no open task still
+ * claims. A session linked to an open task stays.
+ */
+export function closedSessions(
+  closed: readonly ClaimingTask[],
+  open: readonly ClaimingTask[],
+  worktrees: readonly { directory: string; branch?: string | undefined }[],
+  roots: readonly { id: string; directory: string }[],
+  host: string,
+): string[] {
+  const stay = new Set(open.flatMap((task) => linkedSessions(task, host)))
+  const ids = new Set<string>()
+  for (const task of closed) {
+    for (const id of linkedSessions(task, host)) ids.add(id)
+    for (const worktree of worktrees) {
+      if (!claims(task, worktree, host) || open.some((other) => claims(other, worktree, host))) continue
+      for (const session of roots) if (within(session.directory, worktree.directory)) ids.add(session.id)
+    }
+  }
+  return roots.map((session) => session.id).filter((id) => ids.has(id) && !stay.has(id))
+}
+
+export const isOpen = (task: { status: string }) => task.status === "pending" || task.status === "waiting"
+
+/**
+ * Whether a task claims a worktree: its branch names the task's Linear ID as a
+ * whole token (brd-204 in brian/brd-204-x, not in brd-2041), or the task's
+ * worktrees UDA lists it for this host.
+ */
+export function claims(task: ClaimingTask, worktree: { directory: string; branch?: string | undefined }, host: string): boolean {
+  const id = task.linearidentifier?.trim()
+  if (id && worktree.branch) {
+    const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    if (new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, "i").test(worktree.branch)) return true
+  }
+  return (task.worktrees ?? "").split(/\s+/).includes(`${host}:${worktree.directory}`)
+}
+
+export const taskLabel = (task: ClaimingTask) => task.linearidentifier && !task.description.startsWith(`${task.linearidentifier}:`)
+  ? `${task.linearidentifier}: ${task.description}`
+  : task.description
 
 /** Why a worktree must stay; none means it can be pruned. */
 export function keeps(worktree: Worktree): string[] {
   if (worktree.missing) return []
   if (worktree.error) return [`could not inspect it: ${worktree.error}`]
   const reasons: string[] = []
+  if (!worktree.tasks) reasons.push("could not read Taskwarrior tasks")
+  else for (const task of worktree.tasks) reasons.push(`open task: ${task}`)
   if (worktree.changes.length) reasons.push(`${worktree.changes.length} uncommitted or untracked files`)
   if (worktree.merged === false) reasons.push(`commits not on ${worktree.base}`)
   if (worktree.merged === undefined) reasons.push("could not compare with origin's default branch")
@@ -124,12 +189,14 @@ function repositories(work: string): string[] {
 /** Facts about one worktree, without its sessions. */
 async function inspect(places: Places, repository: string, entry: Entry, base: string | undefined, signal: AbortSignal): Promise<Worktree> {
   const worktree: Worktree = { ...entry, repository, changes: [], sessions: [], ...(base ? { base } : {}) }
-  if (entry.missing) return worktree
-  try {
-    worktree.changes = (await git(places, entry.directory, ["status", "--porcelain"], signal)).split("\n").filter(Boolean)
-  } catch (error) {
-    return { ...worktree, error: (error as Error).message }
+  if (!entry.missing) {
+    try {
+      worktree.changes = (await git(places, entry.directory, ["status", "--porcelain"], signal)).split("\n").filter(Boolean)
+    } catch (error) {
+      return { ...worktree, error: (error as Error).message }
+    }
   }
+  // Also for a missing directory: its branch may hold commits only it had.
   if (base) {
     worktree.merged = await git(places, repository, ["merge-base", "--is-ancestor", entry.head, base], signal)
       .then(() => true, (error: unknown) => exitCode(error) === 1 ? false : undefined)
@@ -172,7 +239,8 @@ export async function prune(places: Places, worktree: Worktree, signal: AbortSig
     await git(places, worktree.repository, ["worktree", "remove", worktree.directory], signal)
     await removeEmptyParents(worktree.directory, places.opencode)
   }
-  if (!worktree.branch) return { branchDeleted: false }
+  // A missing directory's entry goes whatever its branch holds; the branch only once merged.
+  if (!worktree.branch || worktree.merged !== true) return { branchDeleted: false }
   // Only the commit checked just now is known to be on origin.
   const tip = await git(places, worktree.repository, ["rev-parse", "--verify", "--quiet", `refs/heads/${worktree.branch}`], signal)
     .then((output) => output.trim(), () => undefined)

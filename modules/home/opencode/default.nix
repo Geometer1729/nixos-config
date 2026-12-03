@@ -379,8 +379,8 @@ in
         # Session tools for the pilot agent; on a call from the phone apps' OpenCode Session
         # Delegator (Settings › Experimental), also live session and task overviews and the
         # phone-side ios_voice_* tools. It also wakes the latest `agent` session with a
-        # [Task update] when a Taskwarrior task is completed or appears (pilot/taskupdates.ts),
-        # and lists and prunes work worktrees (pilot/worktrees.ts).
+        # [Task update] when a Taskwarrior task is completed, deleted or appears (pilot/taskupdates.ts),
+        # and lists and prunes work worktrees, which open tasks keep (pilot/worktrees.ts).
         # Calls switch to `model`: replies are spoken, so latency
         # matters. On 2026-11-23 Sol took ~3.6s a short turn and Sol Fast ~2.5s, but Fast uses
         # twice the ChatGPT plan allowance; turns are short, so standard speed costs little time.
