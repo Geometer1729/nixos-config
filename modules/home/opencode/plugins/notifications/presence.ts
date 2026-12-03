@@ -120,6 +120,8 @@ export async function presenceServer(path: string, changed: () => void, focus: (
       }
       return panes
     },
+    /** Where each attached TUI was started. */
+    directories: () => new Set([...clients.values()].flatMap(({ directory }) => directory === undefined ? [] : [directory])),
     close: () => new Promise<void>((resolve, reject) => {
       server.close((error) => error ? reject(error) : resolve())
       for (const socket of sockets) socket.destroy()
@@ -133,9 +135,9 @@ export async function presenceServer(path: string, changed: () => void, focus: (
 export const reportInterval = 30_000
 
 export function remotePresence(changed: () => void, expiry = 3 * reportInterval) {
-  const clients = new Map<string, { sessions: readonly string[]; timer: NodeJS.Timeout }>()
+  const clients = new Map<string, { sessions: readonly string[]; directory?: string; timer: NodeJS.Timeout }>()
   return {
-    report(client: string, ids: readonly string[]) {
+    report(client: string, ids: readonly string[], directory?: string) {
       const previous = clients.get(client)
       clearTimeout(previous?.timer)
       const sessions = [...new Set(ids.filter((id) => id.startsWith("ses_")))].sort()
@@ -146,11 +148,13 @@ export function remotePresence(changed: () => void, expiry = 3 * reportInterval)
           changed()
         }, expiry)
         timer.unref()
-        clients.set(client, { sessions, timer })
+        clients.set(client, { sessions, ...(directory === undefined ? {} : { directory }), timer })
       }
       if (String(previous?.sessions ?? []) !== String(sessions)) changed()
     },
     sessions: () => new Set([...clients.values()].flatMap(({ sessions }) => sessions)),
+    /** Where each reporting TUI was started (on this machine's server, so a path here). */
+    directories: () => new Set([...clients.values()].flatMap(({ directory }) => directory === undefined ? [] : [directory])),
     close() {
       for (const { timer } of clients.values()) clearTimeout(timer)
       clients.clear()

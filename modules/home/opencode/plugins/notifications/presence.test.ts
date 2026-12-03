@@ -161,10 +161,12 @@ test("a session no TUI has open prefers the TUI at its repository root, then any
     root = presenceClient(async () => path, (id) => toRoot.push(id))
     root.update(["ses_root"], "%2", { directory: "/repo", project: "prj_repo" })
     await until(() => server.sessions().size === 2)
+    assert.deepEqual([...server.directories()].sort(), ["/repo", "/repo-wt"])
     assert.equal(await request({ session: "ses_new", directory: "/repo", project: "prj_repo" }), true)
     await until(() => toRoot.length === 1)
     await root.close()
     await until(() => server.sessions().size === 1)
+    assert.deepEqual([...server.directories()], ["/repo-wt"], "a closed TUI's launch directory goes with it")
     assert.equal(await request({ session: "ses_next", directory: "/repo", project: "prj_repo" }), true)
     await until(() => toWorktree.length === 1)
     assert.deepEqual([toRoot, toWorktree], [["ses_new"], ["ses_next"]])
@@ -224,9 +226,10 @@ test("remote reports merge across clients, refresh their expiry, and expire once
   let changes = 0
   const remote = remotePresence(() => { changes++ }, 100)
   try {
-    remote.report("gimli", ["ses_b", "ses_a", "ses_a", "not-a-session"])
+    remote.report("gimli", ["ses_b", "ses_a", "ses_a", "not-a-session"], "/repo-wt")
     remote.report("other", ["ses_c"])
     assert.deepEqual([...remote.sessions()].sort(), ["ses_a", "ses_b", "ses_c"])
+    assert.deepEqual([...remote.directories()], ["/repo-wt"], "a report without a directory (an older TUI) adds none")
     assert.equal(changes, 2)
     // A repeat refreshes the expiry without a refresh of the notification.
     await sleep(60)
@@ -237,6 +240,7 @@ test("remote reports merge across clients, refresh their expiry, and expire once
     assert.equal(changes, 3)
     remote.report("gimli", [])
     assert.deepEqual([...remote.sessions()], [])
+    assert.deepEqual([...remote.directories()], [])
     assert.equal(changes, 4)
   } finally {
     remote.close()

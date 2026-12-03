@@ -191,7 +191,8 @@ together (Task updates).
 
 Otherwise a worktree can go once losing it costs nothing: no uncommitted or
 untracked files, its HEAD already on origin's default branch, no unarchived
-session in it, and no archived one still open in a TUI. `pilot_worktrees` with
+session in it, no archived one still open in a TUI, and no running TUI started
+in it. `pilot_worktrees` with
 `prune: true` removes each one nothing keeps, with its branch if merged, and
 lists the rest with what keeps them. Prune without asking, and say what went
 and the space freed.
@@ -204,8 +205,14 @@ For each worktree still kept:
   prune takes it.
 - **By archived sessions still open in a TUI:** Brian may still use them; leave
   it. It goes at a prune after he closes their tabs.
-- **"could not tell which sessions a TUI has open" or "could not read
-  Taskwarrior tasks":** nothing was pruned. Say why.
+- **By a running TUI started in it:** its new sessions land there. If nothing
+  else keeps it, put it under Re-examine: restarting that TUI at the
+  repository's main checkout frees the worktree. Tabs are saved per launch
+  directory (`cwd` in `~/.local/state/opencode/latest/tui/tabs.json`), so copy
+  its entry to the main checkout's before starting the new TUI.
+- **"could not tell which sessions a TUI has open", "could not tell where TUIs
+  were started" or "could not read Taskwarrior tasks":** nothing was pruned.
+  Say why.
 - **By files or commits, with no open task and no session working in it:** put
   it under Re-examine with what would be lost: the changed files, or the commits
   not on origin. Never force a removal on your own; Brian decides.

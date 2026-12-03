@@ -3,6 +3,8 @@ import { Rpc } from "@opencode/plugin/rpc"
 export interface Report {
   client: string
   sessions: string[]
+  /** The TUI's launch directory, a path on the server's machine. */
+  directory?: string
 }
 
 // A TUI attached from another machine can't reach the presence socket, so it
@@ -16,6 +18,7 @@ export const Presence = Rpc.define({
         properties: {
           client: { type: "string" },
           sessions: { type: "array", items: { type: "string" } },
+          directory: { type: "string" },
         },
         required: ["client", "sessions"],
         additionalProperties: false,

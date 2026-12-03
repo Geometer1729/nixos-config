@@ -57,6 +57,7 @@ async function run({ command, focusCommand, browseCommand, workDirectory, quietA
     if (pane) void exec(focusCommand, ["", pane], { timeout: 5000 }).catch(report)
   })
   shared.open = () => new Set([...presence.sessions().keys(), ...(shared.remote?.sessions() ?? [])])
+  shared.launched = () => new Set([...presence.directories(), ...(shared.remote?.directories() ?? [])])
   const mute = muteFile()
   const muteWatcher = watch(dirname(mute), (_, name) => { if (name === basename(mute)) shared.request() })
   muteWatcher.on("error", report)
@@ -140,6 +141,7 @@ async function run({ command, focusCommand, browseCommand, workDirectory, quietA
     }
   } finally {
     delete shared.open
+    delete shared.launched
     muteWatcher.close()
     await presence.close()
   }
@@ -156,6 +158,9 @@ interface Shared {
   // Sessions some TUI has open, local or remote, while this generation's
   // presence server runs. The pilot plugin never prunes a worktree with one.
   open?: () => Set<string>
+  // Directories those TUIs were started in; the pilot never prunes a worktree
+  // holding one, which would leave the TUI in a missing directory.
+  launched?: () => Set<string>
   request(): void
 }
 const host = globalThis as typeof globalThis & { __confOpenCodeWaiting?: Shared }
@@ -180,8 +185,8 @@ export default Plugin.define({
     // Reports go to whichever generation is current when they arrive.
     const presence = await context.rpc.register(Presence, {
       report: async (input) => {
-        const { client, sessions } = input as Report
-        host.__confOpenCodeWaiting?.remote?.report(client, sessions)
+        const { client, sessions, directory } = input as Report
+        host.__confOpenCodeWaiting?.remote?.report(client, sessions, directory)
         return {}
       },
     })

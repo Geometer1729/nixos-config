@@ -62,7 +62,7 @@ test("closing a task archives its linked sessions and those in worktrees only it
 test("a worktree stays for open tasks, changes, unmerged commits or sessions", () => {
   const clean: Worktree = {
     directory: "/t", head: "1", missing: false, repository: "/r", changes: [], merged: true, base: "origin/HEAD", sessions: [], open: [],
-    tasks: [],
+    launched: 0, tasks: [],
   }
   assert.deepEqual(keeps(clean), [])
   assert.deepEqual(keeps({ ...clean, tasks: ["BRD-204: Log it"] }), ["open task: BRD-204: Log it"])
@@ -76,6 +76,9 @@ test("a worktree stays for open tasks, changes, unmerged commits or sessions", (
   assert.deepEqual(keeps({ ...clean, open: ["a"] }), ["1 archived sessions still open in a TUI"])
   assert.deepEqual(keeps({ ...clean, open: ["s"], sessions: [{ id: "s", title: "t", status: "idle" }] }), ["1 unarchived sessions"],
     "an unarchived open session counts once")
+  assert.deepEqual(keeps({ ...clean, launched: 1 }), ["1 running TUIs were started in it"])
+  const { launched: _launched, ...nowhere } = clean
+  assert.deepEqual(keeps(nowhere), ["could not tell where TUIs were started"])
   assert.deepEqual(keeps({ ...clean, merged: undefined }), ["could not compare with origin's default branch"])
   assert.deepEqual(keeps({ ...clean, error: "boom" }), ["could not inspect it: boom"])
   assert.deepEqual(keeps({ ...clean, missing: true, merged: undefined }), [], "a missing directory only needs its entry pruned")
@@ -126,7 +129,7 @@ test("worktrees on origin's default branch are pruned with their branch; the res
 
   const { worktrees, warnings } = await listWorktrees(places, signal)
   assert.deepEqual(warnings, [])
-  for (const worktree of worktrees) Object.assign(worktree, { open: [], tasks: [] })
+  for (const worktree of worktrees) Object.assign(worktree, { open: [], launched: 0, tasks: [] })
   const byName = new Map(worktrees.map((worktree) => [worktree.directory.split("/").pop(), worktree]))
   assert.deepEqual([...byName.keys()].sort(), ["ahead", "dirty", "gone", "lost", "merged"], "hand-made worktrees elsewhere are left out")
   assert.deepEqual(keeps(byName.get("merged")!), [])

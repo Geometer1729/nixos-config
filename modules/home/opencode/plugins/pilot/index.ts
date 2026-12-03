@@ -11,7 +11,8 @@ import { readReports, taskSummary } from "./tasks.ts"
 import { exportTasks, taskUpdateDescription, watchTasks } from "./taskupdates.ts"
 import { settles, waitUntil } from "./wait.ts"
 import {
-  claims, closedSessions, freeBytes, isOpen, keeps, listWorktrees, openSessions, type Places, prune, taskLabel, within, type Worktree,
+  claims, closedSessions, freeBytes, isOpen, keeps, listWorktrees, openSessions, type Places, prune, taskLabel, tuiDirectories, within,
+  type Worktree,
 } from "./worktrees.ts"
 
 // The pilot keeps track of the user's work: session tools (list, read, send,
@@ -340,7 +341,7 @@ export default Plugin.define({
 
       add({
         name: "pilot_worktrees",
-        description: "List the worktrees of the user's work repositories (OpenCode's and ~/Code/work/wts) and what keeps each: open tasks claiming it (Linear ID in the branch, or the task's worktrees UDA), uncommitted or untracked files, commits not on origin's default branch, unarchived sessions (with their status), archived sessions still open in a TUI. With prune: true, also remove every worktree nothing keeps, delete its branch if merged, and report the space freed. With closed (UUIDs of completed or deleted tasks), first archive those tasks' idle sessions: linked ones, and those in worktrees they claimed; then prune.",
+        description: "List the worktrees of the user's work repositories (OpenCode's and ~/Code/work/wts) and what keeps each: open tasks claiming it (Linear ID in the branch, or the task's worktrees UDA), uncommitted or untracked files, commits not on origin's default branch, unarchived sessions (with their status), archived sessions still open in a TUI, running TUIs started in it. With prune: true, also remove every worktree nothing keeps, delete its branch if merged, and report the space freed. With closed (UUIDs of completed or deleted tasks), first archive those tasks' idle sessions: linked ones, and those in worktrees they claimed; then prune.",
         input: {
           type: "object",
           properties: {
@@ -414,6 +415,13 @@ export default Plugin.define({
               [id, (await api.session.get({ sessionID: id }, { signal })).location.directory] as const))
             for (const worktree of worktrees) {
               worktree.open = directories.filter(([, directory]) => within(directory, worktree.directory)).map(([id]) => id)
+            }
+          }
+          // A TUI started in a worktree creates its new sessions there.
+          const launched = tuiDirectories()
+          if (launched) {
+            for (const worktree of worktrees) {
+              worktree.launched = [...launched].filter((directory) => within(directory, worktree.directory)).length
             }
           }
 

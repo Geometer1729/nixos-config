@@ -49,7 +49,7 @@ export default Plugin.define({
         const remote = remoteReporter(async (sessions) => {
           try {
             if (await localServer() !== undefined) return
-            await context.client.rpc(Presence).report({ client: clientID, sessions: [...sessions] })
+            await context.client.rpc(Presence).report({ client: clientID, sessions: [...sessions], directory })
             failure = ""
           } catch (error) {
             // A server without this plugin version, or unreachable: say so once.

@@ -10,7 +10,8 @@ import { promisify } from "node:util"
 // A worktree can otherwise go when losing it costs nothing, so it can be
 // recreated in a moment: no uncommitted or untracked files, a HEAD already on
 // origin's default branch, and no unarchived session in it, nor an archived one
-// a TUI still has open (prompting it would fail on the missing directory).
+// a TUI still has open (prompting it would fail on the missing directory), and
+// no running TUI started in it (its new sessions would land there).
 
 const run = promisify(execFile)
 
@@ -59,6 +60,8 @@ export interface Worktree extends Entry {
   sessions: SessionFact[]
   /** IDs of the sessions in it that some TUI has open, archived or not; absent when that's unknown. */
   open?: string[]
+  /** How many running TUIs were started in it; absent when that's unknown. */
+  launched?: number
   /** Open tasks claiming it, as labels; absent when the tasks couldn't be read. */
   tasks?: string[]
   /** Inspecting it failed, so nothing is known about its files. */
@@ -141,12 +144,22 @@ export function keeps(worktree: Worktree): string[] {
     const archived = worktree.open.filter((id) => !worktree.sessions.some((session) => session.id === id))
     if (archived.length) reasons.push(`${archived.length} archived sessions still open in a TUI`)
   }
+  if (worktree.launched === undefined) reasons.push("could not tell where TUIs were started")
+  else if (worktree.launched) reasons.push(`${worktree.launched} running TUIs were started in it`)
   return reasons
 }
 
+type Presence = { open?: () => Set<string>; launched?: () => Set<string> }
+const presence = () => (globalThis as { __confOpenCodeWaiting?: Presence }).__confOpenCodeWaiting
+
 /** Sessions some TUI has open, from the notifications plugin; undefined when it isn't running. */
 export function openSessions(): Set<string> | undefined {
-  return (globalThis as { __confOpenCodeWaiting?: { open?: () => Set<string> } }).__confOpenCodeWaiting?.open?.()
+  return presence()?.open?.()
+}
+
+/** Directories running TUIs were started in, from the notifications plugin; undefined when it isn't running. */
+export function tuiDirectories(): Set<string> | undefined {
+  return presence()?.launched?.()
 }
 
 export interface Places {
