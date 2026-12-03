@@ -1,0 +1,83 @@
+--- a/src/meeting/linux.rs
++++ b/src/meeting/linux.rs
+@@ -591,7 +591,7 @@
+             )
+             .as_bytes(),
+         )?;
+-        if let Err(error) = std::fs::rename(&path, files.join(&candidate)) {
++        if let Err(error) = move_path(&path, &files.join(&candidate)) {
+             let _ = std::fs::remove_file(&info_path);
+             return Err(eyre!(
+                 "could not move {} to the Trash: {error}",
+@@ -603,6 +603,49 @@
+     unreachable!("the loop returns")
+ }
+ 
++/// Renames `from` to `to`. Across mounts (EXDEV, such as a bind-mounted data
++/// folder and the home Trash) a rename can't work, so it copies and then
++/// removes the original, as file managers do.
++fn move_path(from: &Path, to: &Path) -> std::io::Result<()> {
++    match std::fs::rename(from, to) {
++        Err(error) if error.kind() == std::io::ErrorKind::CrossesDevices => {
++            if std::fs::symlink_metadata(to).is_ok() {
++                return Err(std::io::ErrorKind::AlreadyExists.into());
++            }
++            if let Err(error) = copy_tree(from, to) {
++                let _ = remove_tree(to);
++                return Err(error);
++            }
++            remove_tree(from)
++        }
++        result => result,
++    }
++}
++
++fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
++    let metadata = std::fs::symlink_metadata(from)?;
++    if metadata.is_dir() {
++        std::fs::create_dir(to)?;
++        for entry in std::fs::read_dir(from)? {
++            let entry = entry?;
++            copy_tree(&entry.path(), &to.join(entry.file_name()))?;
++        }
++        std::fs::set_permissions(to, metadata.permissions())
++    } else if metadata.file_type().is_symlink() {
++        std::os::unix::fs::symlink(std::fs::read_link(from)?, to)
++    } else {
++        std::fs::copy(from, to).map(|_| ())
++    }
++}
++
++fn remove_tree(path: &Path) -> std::io::Result<()> {
++    if std::fs::symlink_metadata(path)?.is_dir() {
++        std::fs::remove_dir_all(path)
++    } else {
++        std::fs::remove_file(path)
++    }
++}
++
+ /// Percent-encodes a path for a `.trashinfo` file, keeping `/`.
+ fn percent_encode(path: &str) -> String {
+     let mut encoded = String::with_capacity(path.len());
+@@ -789,4 +832,21 @@
+         assert!(info.contains("DeletionDate="), "{info}");
+         std::fs::remove_dir_all(&root).unwrap();
+     }
++
++    #[test]
++    fn the_cross_mount_copy_keeps_a_meeting_s_files_and_removes_them() {
++        let root = std::env::temp_dir().join(format!("hex-copy-test-{}", std::process::id()));
++        let _ = std::fs::remove_dir_all(&root);
++        let meeting = root.join("meeting");
++        std::fs::create_dir_all(meeting.join("audio")).unwrap();
++        std::fs::write(meeting.join("manifest.json"), "{}").unwrap();
++        std::fs::write(meeting.join("audio/system.wav"), "RIFF").unwrap();
++        let copy = root.join("copy");
++        copy_tree(&meeting, &copy).unwrap();
++        remove_tree(&meeting).unwrap();
++        assert!(!meeting.exists());
++        assert_eq!(std::fs::read_to_string(copy.join("manifest.json")).unwrap(), "{}");
++        assert_eq!(std::fs::read_to_string(copy.join("audio/system.wav")).unwrap(), "RIFF");
++        std::fs::remove_dir_all(&root).unwrap();
++    }
+ }

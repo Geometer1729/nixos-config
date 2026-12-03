@@ -5,6 +5,8 @@
     imports = [ flake.inputs.hex.homeManagerModules.hex ];
     programs.hex = {
       enable = true;
+      # Patched to move meetings to the Trash across mounts (overlays/hex).
+      package = pkgs.hex;
       autostart = true;
       settings = {
         # Meetings (Labs on Linux): records calls locally, You (mic) and Them (system
