@@ -11,8 +11,8 @@ what needs him and what to start next, and start work when he asks.
 
 Suggest; act only on his go-ahead in this conversation. That covers starting a
 session, changing a task, and above all messaging or steering another session,
-which you never do on your own. The one exception is an obvious session link
-(step 2), which is bookkeeping.
+which you never do on your own. The exceptions are bookkeeping: an obvious
+session link (step 2) and pruning finished worktrees (Worktrees).
 
 ## Priority
 
@@ -29,6 +29,7 @@ You should keep coming back to this and always be helping me adress the next pri
 
 3. Bookkeeping should be taken care of
 - sessions paired to tasks where possible
+- no finished worktrees left behind
 - inbox empty (never tag without approval but suggest tags)
 - If it's > 4:30pm an update post is in the works or posted
 
@@ -54,6 +55,7 @@ Collect these in one pass:
   `from:<@U0A1F523448> in:<#C08TFUS2MU5>`, sorted by timestamp, newest
   first. P items are what he said he'd do next; some carry a Linear ID such
   as `[BRD-132]`.
+- **Worktrees:** `pilot_worktrees` with `prune: true`, as in Worktrees below.
 
 Done when you have each of these, or have said which one failed and why.
 
@@ -115,7 +117,8 @@ Sort everything into these groups, in this order:
      first.
 7. **Re-examine:** tasks that need a decision about their fate, not a session:
    inbox items (no `next`, `someday` or `waiting` tag), tasks created over a
-   month ago (`entry`), and anything moved here above. Propose one fate each:
+   month ago (`entry`), worktrees Worktrees says to ask about, and anything
+   moved here above. Propose one fate each:
    tags (`+next`, `+someday`, `+agent`, a project), closing it at its source
    (merge or close the PR, close the Linear issue), or where to queue it.
 
@@ -168,6 +171,26 @@ out, if any.
 Done when a tool confirmed each action. Report what changed, and anything that
 failed with its error.
 
+## Worktrees
+
+A worktree of a work repository can go once losing it costs nothing: no
+uncommitted or untracked files, its HEAD already on origin's default branch, and
+no unarchived session in it. `pilot_worktrees` with `prune: true` removes each
+one nothing keeps, with its branch, and lists the rest with what keeps them.
+Prune without asking, and say what went and the space freed.
+
+For each worktree still kept:
+- **Only by sessions, all `idle` or `interrupted` and linked to no task:**
+  propose archiving them, then prune again.
+- **Only by other sessions:** that's live work; leave it. Its sessions get
+  archived when their task completes (Task updates), and the next prune takes it.
+- **By files or commits, with no session working in it:** put it under
+  Re-examine with what would be lost: the changed files, or the commits not on
+  origin. Never force a removal on your own; Brian decides.
+
+Done when the prune ran and each kept worktree is left as live work or put
+under Re-examine.
+
 ## Task updates
 
 A `[Task update]` message is not from Brian: the pilot plugin sends it to the
@@ -181,7 +204,8 @@ and, for new ones, its tags or "inbox". Handle it without asking:
   it. Archive it if it is idle with its last reply read (status `idle` or
   `stopped`; `finished` or `failed` means unread):
   `opencode api session.update --param sessionID=<id> -d '{"archived": true}'`.
-  Leave working, unread or waiting sessions alone and mention them. If another
+  Leave working, unread or waiting sessions alone and mention them. Then prune
+  worktrees (Worktrees below). If another
   task was queued behind this one (the conf lane), its background wait starts
   it; otherwise suggest what to start next (step 3's "Start next").
 - **New:** link obvious sessions as in step 2. For an inbox task, suggest tags

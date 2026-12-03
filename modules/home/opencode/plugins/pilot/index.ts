@@ -1,12 +1,16 @@
+import { homedir } from "node:os"
+import { basename, join } from "node:path"
+
 import { Plugin } from "@opencode/plugin"
 
 import { automaticTitle, isDelegation, parseModel, VoiceSessions } from "./delegation.ts"
 import { excerpts, type MessageLike, minutesAgo, overview, type Row, search } from "./overview.ts"
-import { client, readState, rowFor } from "./state.ts"
+import { client, readState, rowFor, unarchivedRoots } from "./state.ts"
 import { monitor } from "./monitor.ts"
 import { readReports, taskSummary } from "./tasks.ts"
 import { taskUpdateDescription, watchTasks } from "./taskupdates.ts"
 import { settles, waitUntil } from "./wait.ts"
+import { freeBytes, keeps, listWorktrees, type Places, prune, within, type Worktree } from "./worktrees.ts"
 
 // The pilot keeps track of the user's work: session tools (list, read, send,
 // wait) for the pilot agent and phone calls, and on a call, a live overview of
@@ -34,6 +38,7 @@ You manage the user's other OpenCode sessions on this computer. Coding work happ
 const phoneTools = ["ios_voice_say", "ios_voice_watch_session", "ios_voice_pin_session", "ios_voice_end_call"]
 const sessionTools = [
   "pilot_sessions", "pilot_read_session", "pilot_send_message", "pilot_create_session", "pilot_interrupt_session", "pilot_wait",
+  "pilot_worktrees",
 ]
 
 const sessionID = { type: "string", description: "A session ID from the pilot-sessions context or pilot_sessions" }
@@ -72,6 +77,13 @@ export default Plugin.define({
     const model = parseModel(ctx.options.model)
     const task = typeof ctx.options.task === "string" ? ctx.options.task : undefined
     const timeZone = typeof ctx.options.timezone === "string" ? ctx.options.timezone : "UTC"
+    const places: Places | undefined = typeof ctx.options.git === "string" && typeof ctx.options.workDirectory === "string"
+      ? {
+        git: ctx.options.git,
+        work: ctx.options.workDirectory,
+        opencode: join(process.env.XDG_DATA_HOME || join(homedir(), ".local/share"), "opencode", "worktree"),
+      }
+      : undefined
     const voiceSessions = new VoiceSessions()
     const announced = new Map<string, string>()
     if (task && agent) watchTasks(task, agent)
@@ -321,6 +333,70 @@ export default Plugin.define({
           const id = text(raw as Input, "session_id")
           const result = await (await client()).session.interrupt({ sessionID: id }, { signal: context.signal })
           return json(result)
+        },
+      })
+
+      add({
+        name: "pilot_worktrees",
+        description: "List the worktrees of the user's work repositories (OpenCode's and ~/Code/work/wts) and what keeps each: uncommitted or untracked files, commits not on origin's default branch, unarchived sessions (with their status). With prune: true, also remove every worktree nothing keeps, delete its branch, and report the space freed.",
+        input: {
+          type: "object",
+          properties: { prune: { type: "boolean", description: "Remove the worktrees nothing keeps. Default false: only list." } },
+          additionalProperties: false,
+        },
+        execute: async (raw, context) => {
+          if (!places) return json({ error: "The pilot plugin needs the git and workDirectory options for worktrees." })
+          const api = await client()
+          const signal = context.signal
+          const [{ worktrees, warnings }, roots] = await Promise.all([listWorktrees(places, signal), unarchivedRoots(api, signal)])
+          const matched = new Map(worktrees.map((worktree) => [worktree.directory,
+            roots.filter((session) => within(session.location.directory, worktree.directory))]))
+          const ids = [...matched.values()].flat().map((session) => session.id)
+          const state = ids.length ? await readState(api, signal, { limit: 0, include: ids }) : undefined
+          for (const worktree of worktrees) {
+            worktree.sessions = (matched.get(worktree.directory) ?? []).map((session) => ({
+              id: session.id,
+              title: session.title ?? "",
+              status: (state && rowFor(state, session.id)?.status) ?? "idle",
+            }))
+          }
+
+          const describeTree = (worktree: Worktree) => ({
+            directory: worktree.directory,
+            repository: basename(worktree.repository),
+            branch: worktree.branch ?? null,
+            ...(worktree.missing ? { missing: true } : {}),
+            ...(worktree.changes.length ? { changes: worktree.changes.slice(0, 10) } : {}),
+            ...(worktree.sessions.length ? { sessions: worktree.sessions } : {}),
+            keeps: keeps(worktree),
+          })
+          if ((raw as Input).prune !== true) return json({ worktrees: worktrees.map(describeTree), ...(warnings.length ? { warnings } : {}) })
+
+          const before = await freeBytes(places.work)
+          const removed: { directory: string; branch: string | null; branch_deleted: boolean }[] = []
+          const failed: { directory: string; error: string }[] = []
+          const kept: Worktree[] = []
+          for (const worktree of worktrees) {
+            if (keeps(worktree).length) {
+              kept.push(worktree)
+              continue
+            }
+            await prune(places, worktree, signal).then(
+              ({ branchDeleted }) => removed.push({ directory: worktree.directory, branch: worktree.branch ?? null, branch_deleted: branchDeleted }),
+              (error: Error) => {
+                failed.push({ directory: worktree.directory, error: error.message })
+                kept.push(worktree)
+              },
+            )
+          }
+          const freed = Math.max(0, await freeBytes(places.work) - before)
+          return json({
+            removed,
+            freed_gb: Math.round(freed / 1e8) / 10,
+            ...(failed.length ? { failed } : {}),
+            kept: kept.map(describeTree),
+            ...(warnings.length ? { warnings } : {}),
+          })
         },
       })
 

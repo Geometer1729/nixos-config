@@ -109,6 +109,18 @@ export async function readState(
   return { rows: rows(roots, running, pending), sessions }
 }
 
+/** Every unarchived root session, page by page. */
+export async function unarchivedRoots(api: OpenCodeClient, signal: AbortSignal): Promise<SessionInfo[]> {
+  const sessions: SessionInfo[] = []
+  let cursor: string | undefined
+  do {
+    const page = await api.session.list({ limit: 500, parentID: null, archived: false, ...(cursor ? { cursor } : {}) }, { signal })
+    sessions.push(...page.data)
+    cursor = page.cursor.next ?? undefined
+  } while (cursor)
+  return sessions
+}
+
 /** The root session's row, for a session that may not be a root itself. */
 export function rowFor(state: State, sessionID: string): Row | undefined {
   return state.rows.find((row) => row.id === sessionID)

@@ -52,20 +52,14 @@ in
 {
   scripts.work = {
     directory = ./.;
-    extras = with pkgs; [
+    extras = [
       linearis
       config.scripts.opencode-launch.packages.opencode-start
       config.programs.rofi.package
-      gh
-      mako
     ];
   };
   # Linear tickets get their worktree and session through opencode-start.
   scripts.opencode-launch.extras = [ linearis ];
-
-  # start-ticket nudges about worktrees idle for a week; clicking reviews them.
-  services.mako.settings."app-name=stale-worktree".on-button-left =
-    "exec ${config.scripts.work.packages.review-worktree}/bin/review-worktree \"$id\"";
 
   home.packages = with pkgs; [
     linearis
