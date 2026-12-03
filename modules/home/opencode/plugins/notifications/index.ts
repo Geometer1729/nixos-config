@@ -13,7 +13,7 @@ import { confirmedSnapshot, notification, relevantEvent, snapshot } from "./snap
 import { pendingHandoffs } from "./browser.ts"
 import type { PendingHandoff } from "./browser.ts"
 import { presenceServer, socketPath } from "./presence.ts"
-import { inside, muteFile, mutedUntil } from "./mute.ts"
+import { muteFile, mutedUntil, workSessions } from "./mute.ts"
 
 const exec = promisify(execFile)
 const report = (error: unknown) => console.error("OpenCode waiting notification:", error)
@@ -91,8 +91,9 @@ async function run({ command, focusCommand, browseCommand, workDirectory, quietA
             unmuteScheduled = until
             void sleep(until - Date.now(), undefined, { signal: connected }).then(() => shared.request(), () => undefined)
           }
-          const muted = new Set(until === undefined ? [] : state.sessions
-            .filter((session) => inside(session.location.directory, workDirectory!)).map((session) => session.id))
+          const muted = until === undefined
+            ? new Set<string>()
+            : workSessions(state.sessions, await client.project.list(undefined, { signal: timeout }), workDirectory!)
           const content = notification(state, new Set([...attached.keys()].filter((id) => !muted.has(id))), locations, quietAgents)
           await exec(command, [
             content.summary, content.body, content.key, content.sessionID, socketPath(process.pid), content.tab, browseCommand ?? "",

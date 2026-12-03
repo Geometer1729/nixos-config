@@ -127,8 +127,9 @@ gh search prs --author Geometer1729 --owner geosurge-ai \
 
 Use `gh pr view <url>` when the title and state don't establish the result.
 Deduplicate a branch commit and its merge commit into one outcome. If work may
-be unpushed, check repos and worktrees under `~/Code/work` with `git log` and
-`git status`.
+be unpushed, check the repos under `~/Code/work` and their worktrees (`git
+worktree list`; newer ones are in `~/.local/share/opencode/worktree`) with
+`git log` and `git status`.
 
 **Linear.** Brian's assignee is `brian@geosurge.ai`.
 

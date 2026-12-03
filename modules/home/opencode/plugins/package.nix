@@ -49,6 +49,8 @@ in
   check = pkgs.buildNpmPackage (common // {
     pname = "opencode-plugins-check";
 
+    # The worktrees tests run git against throwaway repositories.
+    nativeBuildInputs = [ pkgs.git ];
     doCheck = true;
     checkPhase = ''
       runHook preCheck

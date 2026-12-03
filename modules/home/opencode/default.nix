@@ -147,7 +147,6 @@ in
     extras = [
       opencode
       focus
-      pkgs.direnv
       pkgs.gh
       pkgs.socat
       config.programs.taskwarrior.package
@@ -383,6 +382,14 @@ in
           options.model = "openai/gpt-6.2-sol#low";
           options.task = lib.getExe config.programs.taskwarrior.package;
           options.timezone = "America/New_York";
+        }
+        # Worktrees OpenCode creates (worktree tools, /api/worktree, opencode-start) get
+        # a branch named after them from a fresh origin, plus the .env files and direnv
+        # approvals of the main checkout. They stay in OpenCode's own location.
+        {
+          package = "file://${plugins}/worktrees";
+          options.git = lib.getExe config.programs.git.package;
+          options.direnv = lib.getExe config.programs.direnv.package;
         }
       ] ++ lib.optionals machine.hasGui [{
         package = "file://${plugins}/notifications";

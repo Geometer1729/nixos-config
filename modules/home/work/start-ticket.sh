@@ -7,6 +7,23 @@ trap 'notify-send -u critical start-ticket "failed: $BASH_COMMAND"' ERR
 
 work=$HOME/Code/work
 
+# The linked worktrees of the repositories in ~/Code/work that OpenCode made
+# (in its data directory) or the older ~/Code/work/wts. Ones made by hand
+# elsewhere are left alone.
+work_worktrees() {
+  local repo candidate opencode=${XDG_DATA_HOME:-$HOME/.local/share}/opencode/worktree
+  for repo in "$work"/*; do
+    # Main checkouts only: a linked worktree's .git is a file.
+    [[ -d $repo/.git ]] || continue
+    git -C "$repo" worktree list --porcelain | sed -n 's/^worktree //p' |
+      while IFS= read -r candidate; do
+        case $candidate in
+        "$opencode"/* | "$work"/wts/*) printf '%s\n' "$candidate" ;;
+        esac
+      done
+  done
+}
+
 # Removes worktrees whose PR was merged or closed 12h ago, and worktrees idle
 # for 48h with every commit pushed. Without --force, git still refuses any
 # worktree with uncommitted or untracked files. Whatever is left after a week
@@ -16,7 +33,7 @@ cleanup_finished_worktrees() {
   local now
   now=$(date +%s)
 
-  for candidate in "$work/wts"/*; do
+  while IFS= read -r candidate; do
     [[ -d $candidate ]] || continue
     # The worktree being opened may not exist yet, so skip it by branch.
     [[ $(git -C "$candidate" symbolic-ref --quiet --short HEAD 2>/dev/null) != "$branch" ]] || continue
@@ -49,7 +66,7 @@ cleanup_finished_worktrees() {
       notify-send --app-name=stale-worktree \
         "Consider pruning ${candidate##*/}" "$candidate"
     fi
-  done
+  done < <(work_worktrees)
 }
 
 issues=$(

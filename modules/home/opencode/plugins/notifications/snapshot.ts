@@ -6,7 +6,7 @@ import { attribute } from "./browser.ts"
 import type { Handoff, PendingHandoff, RunningTool } from "./browser.ts"
 
 type SessionInfo = Awaited<ReturnType<OpenCodeClient["session"]["get"]>>
-export type Session = Pick<SessionInfo, "id" | "parentID" | "title" | "location" | "time" | "outcome" | "agent">
+export type Session = Pick<SessionInfo, "id" | "parentID" | "projectID" | "title" | "location" | "time" | "outcome" | "agent">
 
 export interface Snapshot {
   sessions: readonly Session[]

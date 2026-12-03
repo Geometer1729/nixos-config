@@ -128,53 +128,28 @@ resume() {
 
 ## Worktrees
 
-# Finds the worktree checked out on a branch, or adds one under ~/Code/work/wts
-# with the main checkout's ignored .env files.
+# Finds the worktree checked out on a branch, or has OpenCode create one named
+# after it. The worktrees plugin's strategy checks the branch out (from origin,
+# or new from origin's default branch) and copies the .env files and direnv
+# approvals; the worktree lives in OpenCode's data directory.
 worktree() {
-  local repo=$1 branch=$2 line current='' path='' name
+  local repo=$1 branch=$2 line current='' project body
   while IFS= read -r line; do
     case $line in
     worktree\ *) current=${line#worktree } ;;
-    branch\ refs/heads/"$branch") path=$current; break ;;
+    branch\ refs/heads/"$branch")
+      printf '%s\n' "$current"
+      return
+      ;;
     esac
   done < <(git -C "$repo" worktree list --porcelain)
 
-  if [[ -z $path ]]; then
-    name=${branch:0:30}
-    path=$work/wts/${name//\//-}
-    if [[ -d $path ]] && [[ $(git -C "$repo" rev-parse --path-format=absolute --git-common-dir) != \
-      "$(git -C "$path" rev-parse --path-format=absolute --git-common-dir)" ]]; then
-      path=$path-${repo##*/}
-    fi
-  fi
-
-  if [[ ! -d $path ]]; then
-    git -C "$repo" fetch --quiet origin
-    if git -C "$repo" show-ref --verify --quiet "refs/heads/$branch"; then
-      git -C "$repo" worktree add --quiet "$path" "$branch" >&2
-    elif git -C "$repo" show-ref --verify --quiet "refs/remotes/origin/$branch"; then
-      git -C "$repo" worktree add --quiet --track -b "$branch" "$path" "origin/$branch" >&2
-    else
-      git -C "$repo" worktree add --quiet --no-track -b "$branch" "$path" origin/HEAD >&2
-    fi
-    # Ignored .env files, at the root or in packages, don't come with a worktree.
-    # --directory lists ignored directories like node_modules without descending.
-    (
-      cd "$repo" || exit
-      git ls-files -z --others --ignored --exclude-standard --directory |
-        while IFS= read -r -d '' file; do
-          case $file in
-          .env | */.env) cp --parents "$file" "$path" ;;
-          esac
-        done
-    )
-  fi
-
-  local envrc
-  for envrc in "$path/.envrc" "$path/apps/panharmonicon/.envrc"; do
-    if [[ -f $envrc ]]; then direnv allow "${envrc%/.envrc}"; fi
-  done
-  printf '%s\n' "$path"
+  # Resolving the location registers a repository OpenCode hasn't opened yet.
+  project=$(opencode api get "/api/location?location%5Bdirectory%5D=$(jq -rn --arg dir "$repo" '$dir | @uri')" |
+    jq -er .project.id) || fail "Could not resolve the OpenCode project of $repo."
+  body=$(jq -nc --arg projectID "$project" --arg name "$branch" '{$projectID, $name}')
+  opencode api post /api/worktree --data "$body" | jq -er .directory ||
+    fail "OpenCode could not create a worktree for $branch in $repo."
 }
 
 ## Routes: where a task's session lives

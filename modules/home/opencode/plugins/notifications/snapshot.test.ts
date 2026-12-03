@@ -13,6 +13,7 @@ const notification = (state: Snapshot) => render(state, new Set(state.sessions.m
 function session(id: string, overrides: Partial<Session> = {}): Session {
   return {
     id,
+    projectID: "conf",
     title: id,
     location: { directory: "/repos/conf" },
     time: { created: 1, updated: 2, idle: 10 },
