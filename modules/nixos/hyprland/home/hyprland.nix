@@ -220,7 +220,11 @@ in
           { match.class = "discord"; workspace = "21 silent"; }
           { match.class = "signal"; workspace = "21 silent"; }
           { match.class = "Slack"; workspace = "21 silent"; }
-          { match.title = "Steam"; workspace = "10 silent"; }
+          # Matches are whole-string: the class catches "Sign in to Steam" and
+          # dialogs but not games (steam_app_<id>); the title catches the
+          # updater window, which has no class.
+          { match.class = "steam"; workspace = "11 silent"; }
+          { match.title = "Steam"; workspace = "11 silent"; }
           { match.title = "^(${scratchpadPattern})$"; float = true; size = "monitor_w*0.5 monitor_h*0.5"; center = true; }
         ] ++ map
           (workspace: { match.title = "^Brave WS ${toString workspace}$"; workspace = "${toString workspace} silent"; })
