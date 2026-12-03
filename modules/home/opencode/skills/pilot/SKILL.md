@@ -175,7 +175,8 @@ failed with its error.
 
 A worktree of a work repository can go once losing it costs nothing: no
 uncommitted or untracked files, its HEAD already on origin's default branch, and
-no unarchived session in it. `pilot_worktrees` with `prune: true` removes each
+no unarchived session in it, and no archived one still open in a TUI.
+`pilot_worktrees` with `prune: true` removes each
 one nothing keeps, with its branch, and lists the rest with what keeps them.
 Prune without asking, and say what went and the space freed.
 
@@ -184,6 +185,10 @@ For each worktree still kept:
   propose archiving them, then prune again.
 - **Only by other sessions:** that's live work; leave it. Its sessions get
   archived when their task completes (Task updates), and the next prune takes it.
+- **By archived sessions still open in a TUI:** Brian may still use them; leave
+  it. It goes at a prune after he closes their tabs.
+- **"could not tell which sessions a TUI has open":** the notifications plugin
+  isn't running, so nothing was pruned. Say so.
 - **By files or commits, with no session working in it:** put it under
   Re-examine with what would be lost: the changed files, or the commits not on
   origin. Never force a removal on your own; Brian decides.

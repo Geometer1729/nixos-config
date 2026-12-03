@@ -56,6 +56,7 @@ async function run({ command, focusCommand, browseCommand, workDirectory, quietA
   const presence = await presenceServer(socketPath(process.pid), () => shared.request(), (pane) => {
     if (pane) void exec(focusCommand, ["", pane], { timeout: 5000 }).catch(report)
   })
+  shared.open = () => new Set([...presence.sessions().keys(), ...(shared.remote?.sessions() ?? [])])
   const mute = muteFile()
   const muteWatcher = watch(dirname(mute), (_, name) => { if (name === basename(mute)) shared.request() })
   muteWatcher.on("error", report)
@@ -138,6 +139,7 @@ async function run({ command, focusCommand, browseCommand, workDirectory, quietA
       }
     }
   } finally {
+    delete shared.open
     muteWatcher.close()
     await presence.close()
   }
@@ -151,6 +153,9 @@ interface Shared {
   // Sessions open in TUIs attached from another machine; absent from a
   // generation older than this field.
   remote?: ReturnType<typeof remotePresence>
+  // Sessions some TUI has open, local or remote, while this generation's
+  // presence server runs. The pilot plugin never prunes a worktree with one.
+  open?: () => Set<string>
   request(): void
 }
 const host = globalThis as typeof globalThis & { __confOpenCodeWaiting?: Shared }

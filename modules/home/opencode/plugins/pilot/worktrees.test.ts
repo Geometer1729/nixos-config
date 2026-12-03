@@ -22,12 +22,17 @@ test("only linked worktrees are listed, missing ones marked", () => {
 
 test("a worktree stays for changes, unmerged commits or sessions", () => {
   const clean: Worktree = {
-    directory: "/t", head: "1", missing: false, repository: "/r", changes: [], merged: true, base: "origin/HEAD", sessions: [],
+    directory: "/t", head: "1", missing: false, repository: "/r", changes: [], merged: true, base: "origin/HEAD", sessions: [], open: [],
   }
   assert.deepEqual(keeps(clean), [])
   assert.deepEqual(keeps({ ...clean, changes: ["?? x"], merged: false, sessions: [{ id: "s", title: "t", status: "idle" }] }), [
     "1 uncommitted or untracked files", "commits not on origin/HEAD", "1 unarchived sessions",
   ])
+  const { open: _, ...unknown } = clean
+  assert.deepEqual(keeps(unknown), ["could not tell which sessions a TUI has open"])
+  assert.deepEqual(keeps({ ...clean, open: ["a"] }), ["1 archived sessions still open in a TUI"])
+  assert.deepEqual(keeps({ ...clean, open: ["s"], sessions: [{ id: "s", title: "t", status: "idle" }] }), ["1 unarchived sessions"],
+    "an unarchived open session counts once")
   assert.deepEqual(keeps({ ...clean, merged: undefined }), ["could not compare with origin's default branch"])
   assert.deepEqual(keeps({ ...clean, error: "boom" }), ["could not inspect it: boom"])
   assert.deepEqual(keeps({ ...clean, missing: true, merged: undefined }), [], "a missing directory only needs its entry pruned")
@@ -75,6 +80,7 @@ test("worktrees on origin's default branch are pruned with their branch; the res
 
   const { worktrees, warnings } = await listWorktrees(places, signal)
   assert.deepEqual(warnings, [])
+  for (const worktree of worktrees) worktree.open = []
   const byName = new Map(worktrees.map((worktree) => [worktree.directory.split("/").pop(), worktree]))
   assert.deepEqual([...byName.keys()].sort(), ["ahead", "dirty", "gone", "merged"], "hand-made worktrees elsewhere are left out")
   assert.deepEqual(keeps(byName.get("merged")!), [])

@@ -7,8 +7,9 @@ import { promisify } from "node:util"
 // The worktrees of the user's work repositories, and what keeps each one. A
 // worktree can go when losing it costs nothing, so it can be recreated in a
 // moment: no uncommitted or untracked files, a HEAD already on origin's default
-// branch, and no unarchived session in it. The pilot archives finished
-// sessions; once a worktree has none left, it prunes it here.
+// branch, and no unarchived session in it, nor an archived one a TUI still has
+// open (prompting it would fail on the missing directory). The pilot archives
+// finished sessions; once a worktree has none left, it prunes it here.
 
 const run = promisify(execFile)
 
@@ -55,6 +56,8 @@ export interface Worktree extends Entry {
   merged?: boolean | undefined
   base?: string
   sessions: SessionFact[]
+  /** IDs of the sessions in it that some TUI has open, archived or not; absent when that's unknown. */
+  open?: string[]
   /** Inspecting it failed, so nothing is known about its files. */
   error?: string
 }
@@ -68,7 +71,17 @@ export function keeps(worktree: Worktree): string[] {
   if (worktree.merged === false) reasons.push(`commits not on ${worktree.base}`)
   if (worktree.merged === undefined) reasons.push("could not compare with origin's default branch")
   if (worktree.sessions.length) reasons.push(`${worktree.sessions.length} unarchived sessions`)
+  if (!worktree.open) reasons.push("could not tell which sessions a TUI has open")
+  else {
+    const archived = worktree.open.filter((id) => !worktree.sessions.some((session) => session.id === id))
+    if (archived.length) reasons.push(`${archived.length} archived sessions still open in a TUI`)
+  }
   return reasons
+}
+
+/** Sessions some TUI has open, from the notifications plugin; undefined when it isn't running. */
+export function openSessions(): Set<string> | undefined {
+  return (globalThis as { __confOpenCodeWaiting?: { open?: () => Set<string> } }).__confOpenCodeWaiting?.open?.()
 }
 
 export interface Places {

@@ -10,7 +10,7 @@ import { monitor } from "./monitor.ts"
 import { readReports, taskSummary } from "./tasks.ts"
 import { taskUpdateDescription, watchTasks } from "./taskupdates.ts"
 import { settles, waitUntil } from "./wait.ts"
-import { freeBytes, keeps, listWorktrees, type Places, prune, within, type Worktree } from "./worktrees.ts"
+import { freeBytes, keeps, listWorktrees, openSessions, type Places, prune, within, type Worktree } from "./worktrees.ts"
 
 // The pilot keeps track of the user's work: session tools (list, read, send,
 // wait) for the pilot agent and phone calls, and on a call, a live overview of
@@ -338,7 +338,7 @@ export default Plugin.define({
 
       add({
         name: "pilot_worktrees",
-        description: "List the worktrees of the user's work repositories (OpenCode's and ~/Code/work/wts) and what keeps each: uncommitted or untracked files, commits not on origin's default branch, unarchived sessions (with their status). With prune: true, also remove every worktree nothing keeps, delete its branch, and report the space freed.",
+        description: "List the worktrees of the user's work repositories (OpenCode's and ~/Code/work/wts) and what keeps each: uncommitted or untracked files, commits not on origin's default branch, unarchived sessions (with their status), archived sessions still open in a TUI. With prune: true, also remove every worktree nothing keeps, delete its branch, and report the space freed.",
         input: {
           type: "object",
           properties: { prune: { type: "boolean", description: "Remove the worktrees nothing keeps. Default false: only list." } },
@@ -360,6 +360,15 @@ export default Plugin.define({
               status: (state && rowFor(state, session.id)?.status) ?? "idle",
             }))
           }
+          // An archived session can still be open in a TUI, where a prompt would fail on its missing directory.
+          const open = openSessions()
+          if (open) {
+            const directories = await Promise.all([...open].map(async (id) =>
+              [id, (await api.session.get({ sessionID: id }, { signal })).location.directory] as const))
+            for (const worktree of worktrees) {
+              worktree.open = directories.filter(([, directory]) => within(directory, worktree.directory)).map(([id]) => id)
+            }
+          }
 
           const describeTree = (worktree: Worktree) => ({
             directory: worktree.directory,
@@ -368,6 +377,7 @@ export default Plugin.define({
             ...(worktree.missing ? { missing: true } : {}),
             ...(worktree.changes.length ? { changes: worktree.changes.slice(0, 10) } : {}),
             ...(worktree.sessions.length ? { sessions: worktree.sessions } : {}),
+            ...(worktree.open?.length ? { open_in_tui: worktree.open } : {}),
             keeps: keeps(worktree),
           })
           if ((raw as Input).prune !== true) return json({ worktrees: worktrees.map(describeTree), ...(warnings.length ? { warnings } : {}) })
