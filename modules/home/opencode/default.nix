@@ -117,6 +117,13 @@ let
         (lib.getExe pkgs.jq)
       ]
       (builtins.readFile ./launch/_opencode-remote));
+  # Calls Hex recorded (modules/nixos/hex): list, read and search transcripts. Read-only.
+  hexMcp = lib.optionalAttrs (config.programs.hex.enable or false) {
+    hex = {
+      type = "local";
+      command = [ "${config.programs.hex.package}/bin/hex" "mcp" ];
+    };
+  };
 in
 {
   # The speech plugin's server voices its messages with speak-synthesize and speak-play.
@@ -289,7 +296,7 @@ in
           "follow its AGENTS.md."
         ];
       };
-      mcp = lib.optionalAttrs machine.hasGui {
+      mcp = hexMcp // lib.optionalAttrs machine.hasGui {
         slack = {
           type = "remote";
           url = "https://mcp.slack.com/mcp";

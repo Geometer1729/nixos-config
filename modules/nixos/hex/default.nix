@@ -6,6 +6,17 @@
     programs.hex = {
       enable = true;
       autostart = true;
+      settings = {
+        # Meetings (Labs on Linux): records calls locally, You (mic) and Them (system
+        # audio). OpenCode reads them through `hex mcp` (modules/home/opencode).
+        "meetings.enabled" = true;
+        # Each meeting's Markdown transcript goes into the VimWiki.
+        "meetings.output_folder" = "${config.home.homeDirectory}/Documents/vw/work/meetings";
+        # Expiry also trashes an unedited exported transcript, so keep meetings for good
+        # and expire only their audio.
+        "meetings.retention" = "forever";
+        "meetings.audio_retention" = "week";
+      };
     };
 
     scripts.hex = {
