@@ -127,6 +127,65 @@ export async function presenceServer(path: string, changed: () => void, focus: (
   }
 }
 
+// A TUI attached from another machine reports its tabs over plugin RPC instead
+// of the socket, at least this often. With no connection whose close removes
+// it, it stops counting once its reports stop: it quit, or its machine sleeps.
+export const reportInterval = 30_000
+
+export function remotePresence(changed: () => void, expiry = 3 * reportInterval) {
+  const clients = new Map<string, { sessions: readonly string[]; timer: NodeJS.Timeout }>()
+  return {
+    report(client: string, ids: readonly string[]) {
+      const previous = clients.get(client)
+      clearTimeout(previous?.timer)
+      const sessions = [...new Set(ids.filter((id) => id.startsWith("ses_")))].sort()
+      if (sessions.length === 0) clients.delete(client)
+      else {
+        const timer = setTimeout(() => {
+          clients.delete(client)
+          changed()
+        }, expiry)
+        timer.unref()
+        clients.set(client, { sessions, timer })
+      }
+      if (String(previous?.sessions ?? []) !== String(sessions)) changed()
+    },
+    sessions: () => new Set([...clients.values()].flatMap(({ sessions }) => sessions)),
+    close() {
+      for (const { timer } of clients.values()) clearTimeout(timer)
+      clients.clear()
+    },
+  }
+}
+
+// Sends the TUI's tabs on each change and every `interval`; closing reports none.
+// `send` handles its own errors.
+export function remoteReporter(send: (sessions: readonly string[]) => Promise<void>, interval = reportInterval) {
+  let sessions: readonly string[] = []
+  // Reports go out in order, each once the last has arrived.
+  let reports = Promise.resolve()
+  const flush = () => {
+    const current = sessions
+    reports = reports.then(() => send(current))
+  }
+  const timer = setInterval(flush, interval)
+  timer.unref()
+  return {
+    update(ids: readonly string[]) {
+      const next = [...new Set(ids)].sort()
+      if (String(next) === String(sessions)) return
+      sessions = next
+      flush()
+    },
+    async close() {
+      clearInterval(timer)
+      sessions = []
+      flush()
+      await reports
+    },
+  }
+}
+
 export function presenceClient(path: () => Promise<string>, focus: (sessionID: string) => void = () => undefined) {
   const controller = new AbortController()
   let payload = '{"sessions":[],"pane":""}\n'

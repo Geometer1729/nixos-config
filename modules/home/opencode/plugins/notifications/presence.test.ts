@@ -8,7 +8,7 @@ import { spawn } from "node:child_process"
 import { setTimeout as sleep } from "node:timers/promises"
 import test from "node:test"
 
-import { presenceClient, presenceServer } from "./presence.ts"
+import { presenceClient, presenceServer, remotePresence, remoteReporter } from "./presence.ts"
 
 async function until(predicate: () => boolean) {
   for (let i = 0; i < 200; i++) {
@@ -218,4 +218,42 @@ test("reconnecting after a server restart reports the complete current tab list"
     await server.close()
     await rm(directory, { recursive: true })
   }
+})
+
+test("remote reports merge across clients, refresh their expiry, and expire once they stop", async () => {
+  let changes = 0
+  const remote = remotePresence(() => { changes++ }, 100)
+  try {
+    remote.report("gimli", ["ses_b", "ses_a", "ses_a", "not-a-session"])
+    remote.report("other", ["ses_c"])
+    assert.deepEqual([...remote.sessions()].sort(), ["ses_a", "ses_b", "ses_c"])
+    assert.equal(changes, 2)
+    // A repeat refreshes the expiry without a refresh of the notification.
+    await sleep(60)
+    remote.report("gimli", ["ses_a", "ses_b"])
+    assert.equal(changes, 2)
+    await sleep(60)
+    assert.deepEqual([...remote.sessions()].sort(), ["ses_a", "ses_b"], "Only the client that stopped reporting expires")
+    assert.equal(changes, 3)
+    remote.report("gimli", [])
+    assert.deepEqual([...remote.sessions()], [])
+    assert.equal(changes, 4)
+  } finally {
+    remote.close()
+  }
+})
+
+test("the remote reporter sends changes in order, repeats them, and reports none on close", async () => {
+  const sent: string[][] = []
+  const reporter = remoteReporter(async (sessions) => { sent.push([...sessions]) }, 50)
+  reporter.update(["ses_b", "ses_a"])
+  reporter.update(["ses_a", "ses_b"])
+  reporter.update(["ses_c"])
+  await until(() => sent.length >= 3)
+  assert.deepEqual(sent.slice(0, 3), [["ses_a", "ses_b"], ["ses_c"], ["ses_c"]], "An unchanged list is only sent again on the interval")
+  await reporter.close()
+  assert.deepEqual(sent.at(-1), [])
+  const total = sent.length
+  await sleep(120)
+  assert.equal(sent.length, total, "Nothing is sent after close")
 })

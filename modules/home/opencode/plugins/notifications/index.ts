@@ -12,7 +12,8 @@ import { refreshQueue } from "./refresh.ts"
 import { confirmedSnapshot, notification, relevantEvent, snapshot } from "./snapshot.ts"
 import { pendingHandoffs } from "./browser.ts"
 import type { PendingHandoff } from "./browser.ts"
-import { presenceServer, socketPath } from "./presence.ts"
+import { presenceServer, remotePresence, socketPath } from "./presence.ts"
+import { Presence, type Report } from "./rpc.ts"
 import { muteFile, mutedUntil, workSessions } from "./mute.ts"
 
 const exec = promisify(execFile)
@@ -80,6 +81,8 @@ async function run({ command, focusCommand, browseCommand, workDirectory, quietA
           const state = await confirmedSnapshot(() => snapshot(client, timeout, readHandoffs), timeout, shared.request)
           busy = Object.keys(state.active).length > 0
           const attached = presence.sessions()
+          // TUIs attached from another machine have no pane here to place.
+          for (const id of shared.remote?.sessions() ?? []) if (!attached.has(id)) attached.set(id, "")
           const workspaces = new Map(await Promise.all([...new Set(attached.values())].filter(Boolean).map(async (pane) => {
             const workspace = await exec(focusCommand, ["--workspace", pane], { signal: timeout })
               .then(({ stdout }) => stdout.trim()).catch(() => "")
@@ -145,13 +148,16 @@ interface Shared {
   owners: Set<symbol>
   controller: AbortController
   task: Promise<void>
+  // Sessions open in TUIs attached from another machine; absent from a
+  // generation older than this field.
+  remote?: ReturnType<typeof remotePresence>
   request(): void
 }
 const host = globalThis as typeof globalThis & { __confOpenCodeWaiting?: Shared }
 
 export default Plugin.define({
   id: "local.notifications",
-  setup(context) {
+  async setup(context) {
     const command = context.options.command
     const focusCommand = context.options.focusCommand
     const workDirectory = typeof context.options.workDirectory === "string" ? context.options.workDirectory : undefined
@@ -166,6 +172,15 @@ export default Plugin.define({
       ...(workDirectory === undefined ? {} : { workDirectory }),
     }
 
+    // Reports go to whichever generation is current when they arrive.
+    const presence = await context.rpc.register(Presence, {
+      report: async (input) => {
+        const { client, sessions } = input as Report
+        host.__confOpenCodeWaiting?.remote?.report(client, sessions)
+        return {}
+      },
+    })
+
     // Global plugins are instantiated once per location. They share one reader
     // and renderer; a code reload replaces that reader. No session state is cached.
     // Ownership spans code generations: older projects can outlive the location
@@ -175,11 +190,14 @@ export default Plugin.define({
     if (host.__confOpenCodeWaiting && (host.__confOpenCodeWaiting.moduleID !== moduleID || host.__confOpenCodeWaiting.controller.signal.aborted)) {
       previous = host.__confOpenCodeWaiting.task
       host.__confOpenCodeWaiting.controller.abort()
+      // Remote TUIs report to the replacement within reportInterval.
+      host.__confOpenCodeWaiting.remote?.close()
       delete host.__confOpenCodeWaiting
     }
     const shared = host.__confOpenCodeWaiting ??= (() => {
       const state: Shared = {
         moduleID, owners, controller: new AbortController(), task: Promise.resolve(), request: () => undefined,
+        remote: remotePresence(() => state.request()),
       }
       state.task = previous.then(() => run(options, state)).catch(report)
       return state
@@ -188,9 +206,11 @@ export default Plugin.define({
     shared.owners.add(owner)
     shared.request()
     return async () => {
+      await presence.dispose()
       if (!shared.owners.delete(owner) || shared.owners.size !== 0) return
       const current = host.__confOpenCodeWaiting
       if (current?.owners !== shared.owners) return
+      current.remote?.close()
       current.controller.abort()
       await current.task
       if (host.__confOpenCodeWaiting === current) delete host.__confOpenCodeWaiting
