@@ -21,6 +21,9 @@ in
       github_token = owned;
       gitea = owned;
       slack_token = owned;
+      # The Slack desktop app's session, for the To-dos import (see slack-session-save).
+      slack_session_token = owned;
+      slack_session_cookie = owned;
       slack_mcp_client_id = owned;
       slack_mcp_client_secret = owned;
       taskwarrior-sync-secret = owned;

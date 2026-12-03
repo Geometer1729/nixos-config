@@ -45,3 +45,13 @@ reports with a `[1]` count.
 ## Find work for an agent
 
 `+agent` marks tasks suitable for agent execution.
+
+## Slack To-dos
+
+`task-import` turns Brian's Slack To-dos into tasks with a `slackid` and a
+`slackurl`, titled `Slack #<channel>: <first line of the message>`. That
+title is a placeholder. When working on such a task, read the thread with the
+Slack MCP server (the channel and ts are in `slackid` as `<channel>:<ts>`),
+then propose a name that says what to do. Rename it only after Brian agrees.
+A rename sticks: the import never overwrites the description. Completing or
+deleting the task checks the to-do off in Slack.

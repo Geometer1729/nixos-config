@@ -1,5 +1,5 @@
 # Usage: task-import
-# Imports Linear issues and GitHub PRs with bugwarrior, then makes each issue
+# Imports Linear issues, GitHub PRs and Slack To-dos with bugwarrior, then makes each issue
 # depend on its open PRs and sub-issues so the work shows once, and marks it
 # +waiting while only other people's sub-issues are left. Run it on one host only
 # (tasks.import.enable): two replicas importing before they sync would
@@ -13,7 +13,43 @@ linear() {
     --data "$(jq -n --arg query "$1" '{$query}')"
 }
 
+slack() {
+  curl -sSf "https://slack.com/api/$1" \
+    -H "Authorization: Bearer $(</run/secrets/slack_session_token)" \
+    -H "Cookie: d=$(</run/secrets/slack_session_cookie)" \
+    "${@:2}" | jq -ec 'if .ok then . else error("Slack \(.error)") end'
+}
+
 task sync || echo "Sync failed, continuing with local replica" >&2
+
+status=0
+
+# Check a Slack to-do off once its task is done or deleted. Otherwise the pull
+# would reopen a completed task, or re-create a deleted one.
+open_slack_todos() {
+  local cursor="" page
+  while :; do
+    page=$(slack saved.list -d filter=todo -d limit=50 --data-urlencode "cursor=$cursor") || return
+    jq -r '.saved_items[] | "\(.item_id):\(.ts)"' <<<"$page"
+    cursor=$(jq -r '.response_metadata.next_cursor // ""' <<<"$page")
+    [ -n "$cursor" ] || return 0
+  done
+}
+slack_ids=$(task rc.context= '( status:completed or status:deleted )' slackid.any: export | jq -r '.[].slackid')
+if [ -n "$slack_ids" ]; then
+  if open_todos=$(open_slack_todos); then
+    comm -12 <(sort -u <<<"$open_todos") <(sort -u <<<"$slack_ids") | (
+      failed=0
+      while IFS=: read -r channel ts; do
+        echo "Checking off Slack to-do $channel:$ts" >&2
+        slack saved.update -d item_type=message -d "item_id=$channel" -d "ts=$ts" -d mark=completed >/dev/null || failed=1
+      done
+      exit "$failed"
+    ) || status=1
+  else
+    status=1
+  fi
+fi
 
 # The config is in a public repo, so look the assignee's email up instead.
 email=$(linear '{ viewer { email } }' | jq -er .data.viewer.email)
@@ -22,7 +58,6 @@ trap 'rm -f "$config"' EXIT
 template=$(<"$BUGWARRIOR_CONFIG")
 printf '%s\n' "${template//@LINEAR_EMAIL@/"$email"}" >"$config"
 
-status=0
 output=$(BUGWARRIORRC="$config" bugwarrior pull 2>&1) || status=$?
 printf '%s\n' "$output" >&2
 # A failed target only logs "Aborted [target]"; bugwarrior still exits 0.

@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bugwarrior-slack-todos"
+version = "0.1.0"
+description = "Bugwarrior service for Slack To-dos"
+dependencies = ["bugwarrior", "requests"]
+
+[tool.setuptools]
+py-modules = ["bugwarrior_slack_todos"]
+
+[project.entry-points."bugwarrior.service"]
+slacktodos = "bugwarrior_slack_todos:SlackTodosService"

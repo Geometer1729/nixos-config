@@ -10,6 +10,19 @@ let
     disabledTests = (old.disabledTests or [ ]) ++ [ "test_filtering_brace" ];
   });
   bugwarrior = py.bugwarrior.override { inherit taskw; };
+  slackTodos = py.buildPythonPackage {
+    pname = "bugwarrior-slack-todos";
+    version = "0.1.0";
+    pyproject = true;
+    src = ./slack-todos;
+    build-system = [ py.setuptools ];
+    dependencies = [ bugwarrior ];
+    # Importing bugwarrior creates a cache directory in HOME.
+    preBuild = "export HOME=$TMPDIR";
+    pythonImportsCheck = [ "bugwarrior_slack_todos" ];
+  };
+  # Bugwarrior finds services through entry points, so the plugin has to share its environment.
+  bugwarriorEnv = py.python.withPackages (_: [ slackTodos ]);
 
   # Imports skip the inbox: each lands already triaged into a GTD list, with
   # contexts, and +agent so the startable report offers it to an agent.
@@ -31,7 +44,7 @@ let
 
   settings = {
     general = {
-      targets = [ "linear" "work_prs" "work_reviews" "personal_prs" ];
+      targets = [ "linear" "work_prs" "work_reviews" "personal_prs" "slack_todos" ];
       annotation_comments = false;
       # Set on import only, so triage edits stick.
       static_fields = [ "priority" "project" ];
@@ -46,6 +59,20 @@ let
       add_tags = [ "@work" "next" ] ++ contexts;
       default_priority = "";
       description_template = "{{linearidentifier}}: {{lineartitle}}";
+    };
+    # Slack's To-dos tab. task-import checks a to-do off in Slack once its
+    # task is done, so the pull doesn't reopen it.
+    slack_todos = {
+      service = "slacktodos";
+      # A browser session (see slack-session-save); Slack has no API for To-dos.
+      token = "@oracle:eval:cat /run/secrets/slack_session_token";
+      cookie = "@oracle:eval:cat /run/secrets/slack_session_cookie";
+      # Older to-dos were reviewed by hand on 2026-12-03.
+      since = "2026-11-19";
+      add_tags = [ "@work" "next" ] ++ contexts;
+      default_priority = "";
+      # The first line of a message is a poor task name, so a rename has to stick.
+      static_fields = [ "description" ];
     };
     # Scoped by owner: author:@me alone also finds stale PRs at old jobs.
     work_prs = github // {
@@ -66,13 +93,13 @@ let
   };
   configFile = (pkgs.formats.toml { }).generate "bugwarrior.toml" settings;
 
-  udas = pkgs.runCommand "bugwarrior-udas" { nativeBuildInputs = [ bugwarrior ]; } ''
+  udas = pkgs.runCommand "bugwarrior-udas" { nativeBuildInputs = [ bugwarriorEnv ]; } ''
     touch taskrc
     HOME=$PWD TASKRC=$PWD/taskrc BUGWARRIORRC=${configFile} bugwarrior uda > $out
   '';
 in
 {
-  options.tasks.import.enable = lib.mkEnableOption "importing Linear issues and GitHub PRs into Taskwarrior";
+  options.tasks.import.enable = lib.mkEnableOption "importing Linear issues, GitHub PRs and Slack To-dos into Taskwarrior";
 
   config = lib.mkMerge [
     {
@@ -85,16 +112,23 @@ in
         "uda.importwaiting.label" = "Import Waiting";
       };
 
+      scripts.tasks.overrides.slack-session-save.extras = with pkgs; [
+        (python3.withPackages (p: [ p.plyvel p.cryptography ]))
+        jq
+        sops
+        ssh-to-age
+      ];
+
       scripts.tasks.overrides.task-import = {
         inherit (cfg) enable;
-        extras = [ bugwarrior ];
+        extras = [ bugwarriorEnv ];
         runtimeEnv.BUGWARRIOR_CONFIG = "${configFile}";
       };
     }
     (lib.mkIf cfg.enable {
       systemd.user.services.task-import = {
         Unit = {
-          Description = "Import Linear issues and GitHub PRs into Taskwarrior";
+          Description = "Import Linear issues, GitHub PRs and Slack To-dos into Taskwarrior";
           After = [ "network-online.target" ];
           # Three tries, then fail: a GitHub blip passes unseen, an outage
           # or a revoked token still fails. Timer starts are 10min apart,
@@ -111,7 +145,7 @@ in
       };
 
       systemd.user.timers.task-import = {
-        Unit.Description = "Import Linear issues and GitHub PRs every 10 minutes";
+        Unit.Description = "Import Linear issues, GitHub PRs and Slack To-dos every 10 minutes";
         Timer = {
           OnBootSec = "2min";
           OnUnitActiveSec = "10min";
