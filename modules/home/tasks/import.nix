@@ -105,8 +105,8 @@ in
     {
       # Every host, so imported tasks can be filtered and shown anywhere.
       programs.taskwarrior.extraConfig = "include ${udas}";
-      # When task-import tagged an issue +waiting on other people's
-      # sub-issues; a +waiting without it was set by hand and stays.
+      # When task-import tagged an issue +waiting on sub-issues assigned to
+      # other people; a +waiting without it was set by hand and stays.
       programs.taskwarrior.config = {
         "uda.importwaiting.type" = "date";
         "uda.importwaiting.label" = "Import Waiting";

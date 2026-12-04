@@ -1,7 +1,7 @@
 # Usage: task-import
 # Imports Linear issues, GitHub PRs and Slack To-dos with bugwarrior, then makes each issue
 # depend on its open PRs and sub-issues so the work shows once, and marks it
-# +waiting while only other people's sub-issues are left. Run it on one host only
+# +waiting while only sub-issues assigned to other people are left. Run it on one host only
 # (tasks.import.enable): two replicas importing before they sync would
 # duplicate tasks.
 # Exits non-zero if any bugwarrior target failed, after finishing the rest.
@@ -67,8 +67,9 @@ fi
 
 # An issue depends on the tasks of its attached PRs (Linear attaches them from
 # the branch name or magic words) and of its open sub-issues; the import only
-# brings in sub-issues assigned to me. While every open sub-issue is someone
-# else's, the issue is +waiting instead of +next. importwaiting marks the
+# brings in sub-issues assigned to me. While every open sub-issue is assigned
+# to someone else, the issue is +waiting instead of +next; an unassigned one
+# may still be mine, so it keeps the issue +next. importwaiting marks the
 # +waiting the import added, the only kind it takes away again.
 issues=$(linear '{ viewer { assignedIssues(filter: {state: {type: {in: ["unstarted", "started"]}}}) { nodes {
   identifier attachments { nodes { url } }
@@ -83,7 +84,7 @@ task status:pending '( linearidentifier.any: or githuburl.any: )' export |
     | $linear[$task.linearidentifier] // empty
     | .children.nodes as $open
     | (any($task.tags[]?; . == "waiting")) as $tagged
-    | (($open | length > 0) and all($open[]; .assignee.isMe != true)) as $waiting
+    | (($open | length > 0) and all($open[]; .assignee != null and .assignee.isMe == false)) as $waiting
     | [.attachments.nodes[].url | $prs[.] // empty]
       + [$open[].identifier | $subs[.] // empty]
       | map(select(IN($task.depends // [] | .[]) | not) | "depends:\(.)")
