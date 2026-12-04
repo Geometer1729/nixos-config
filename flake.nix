@@ -60,7 +60,7 @@
     zsh-nix-shell.url = "github:chisui/zsh-nix-shell";
     zsh-nix-shell.flake = false;
     # npm packages, pinned to exact (immutable) tarballs: a lock of a dist-tag URL breaks once the tag
-    # moves and the locked copy isn't in the store. `# npm: <tag>` names the tag `flake-npm-update`
+    # moves and the locked copy isn't in the store. `# npm: <tag>` names the tag `flake-repin`
     # (run by `just update` and `flake-update`) moves each pin to.
     opencode-npm.url = "tarball+https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.4.1.tgz"; # npm: latest
     opencode-npm.flake = false;
@@ -79,11 +79,8 @@
     kokoro.flake = false;
     claude-icon.url = "file+https://uxwing.com/wp-content/themes/uxwing/download/brands-and-social-media/claude-ai-icon.svg";
     claude-icon.flake = false;
-    # Docker Hub metadata for the image tag; its digest pins the container.
-    # Held on v13 until the pf1 system supports v14; modules/nixos/foundryvtt.nix warns once it does.
-    foundryvtt-image.url = "file+https://hub.docker.com/v2/repositories/felddy/foundryvtt/tags/13";
-    foundryvtt-image.flake = false;
-    pf1-system.url = "file+https://gitlab.com/foundryvtt_pathfinder1e/foundryvtt-pathfinder1/-/releases/permalink/latest/downloads/system.json";
+    # The pf1 release's system.json; `# gitlab: latest` has `flake-repin` move it to the newest release.
+    pf1-system.url = "file+https://gitlab.com/foundryvtt_pathfinder1e/foundryvtt-pathfinder1/-/releases/v11.11/downloads/system.json"; # gitlab: latest
     pf1-system.flake = false;
 
     # Work
@@ -109,5 +106,14 @@
   # Wired using https://nixos-unified.org/autowiring.html
   outputs = inputs:
     inputs.nixos-unified.lib.mkFlake
-      { inherit inputs; root = ./.; };
+      { inherit inputs; root = ./.; }
+    // {
+      # Pins with nothing to fetch, kept here beside the inputs. `flake-repin` moves them.
+      pins = {
+        # A container image's digest is its pin; Docker Hub only publishes it in metadata that changes
+        # on every pull, so it can't be an input. Held on v13 until the pf1 system supports v14;
+        # modules/nixos/foundryvtt.nix warns once it does.
+        foundryvtt-image = "docker.io/felddy/foundryvtt@sha256:41d518782f2fabbec887413c56da8ef8175c22fb5a75fde45382661443a8ae6b"; # docker: 13
+      };
+    };
 }

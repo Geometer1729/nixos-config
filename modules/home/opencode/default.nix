@@ -132,7 +132,7 @@ in
   # browse-npm tracks the dev channel until a stable release lists waiting handoffs in `browse tabs`
   # and has `browse show` (anomalyco/browse#379, #431, both merged after 0.1.5).
   warnings = lib.optional (!lib.versionOlder browseStable "0.1.6")
-    "browse ${browseStable} lists waiting handoffs: mark browse-npm in flake.nix `# npm: latest`, run flake-npm-update and remove browse-npm-latest";
+    "browse ${browseStable} lists waiting handoffs: mark browse-npm in flake.nix `# npm: latest`, run flake-repin and remove browse-npm-latest";
 
   # Plugin typecheck/tests, then load the real plugins under the deployed config.
   home.checks = [

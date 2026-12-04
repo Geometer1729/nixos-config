@@ -6,7 +6,7 @@ default:
 
 # Update system configuration and commit changes
 update:
-  flake-npm-update "{{flake}}"
+  flake-repin "{{flake}}"
   nh os switch -u "{{flake}}" && nix develop --command "git add . && git commit -m update"
   nix develop "{{flake}}" --command health --local
 
@@ -31,9 +31,9 @@ switch:
   journalctl -u "$unit" -o cat --no-pager | grep -v '^sops-install-secrets: Imported'
   exit "$status"
 
-# Move npm-pinned flake inputs to their tags' current versions (like npm update)
-npm-update:
-  flake-npm-update "{{flake}}"
+# Move npm, GitLab-release and Docker pins in flake.nix to what they follow (like npm update)
+repin:
+  flake-repin "{{flake}}"
 
 # Build configuration
 build:

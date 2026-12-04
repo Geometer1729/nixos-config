@@ -197,18 +197,6 @@
         "type": "github"
       }
     },
-    "foundryvtt-image": {
-      "flake": false,
-      "locked": {
-        "narHash": "sha256-Hkoq/YlpZTcYUCO2MA3kgCLYqMpvTt7mbglQcuRDGP0=",
-        "type": "file",
-        "url": "https://hub.docker.com/v2/repositories/felddy/foundryvtt/tags/13"
-      },
-      "original": {
-        "type": "file",
-        "url": "https://hub.docker.com/v2/repositories/felddy/foundryvtt/tags/13"
-      }
-    },
     "fromYaml": {
       "flake": false,
       "locked": {
@@ -646,11 +634,11 @@
       "locked": {
         "narHash": "sha256-O1phhq9PiH4O/EEDF7UtnHiKguTaRh7jrTN4yV7RBnw=",
         "type": "file",
-        "url": "https://gitlab.com/foundryvtt_pathfinder1e/foundryvtt-pathfinder1/-/releases/permalink/latest/downloads/system.json"
+        "url": "https://gitlab.com/foundryvtt_pathfinder1e/foundryvtt-pathfinder1/-/releases/v11.11/downloads/system.json"
       },
       "original": {
         "type": "file",
-        "url": "https://gitlab.com/foundryvtt_pathfinder1e/foundryvtt-pathfinder1/-/releases/permalink/latest/downloads/system.json"
+        "url": "https://gitlab.com/foundryvtt_pathfinder1e/foundryvtt-pathfinder1/-/releases/v11.11/downloads/system.json"
       }
     },
     "prismlauncher": {
@@ -699,7 +687,6 @@
         "claude-icon": "claude-icon",
         "disko": "disko",
         "flake-parts": "flake-parts",
-        "foundryvtt-image": "foundryvtt-image",
         "git-hooks": "git-hooks",
         "hex": "hex",
         "home-manager": "home-manager",

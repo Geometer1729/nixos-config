@@ -102,10 +102,10 @@ if $DRY_RUN; then
     fi
   fi
 else
-  # npm inputs are pinned to exact tarballs, which nix flake update can't move.
-  log_info "Running flake-npm-update..."
-  if ! flake-npm-update "$FLAKE_PATH" 2>&1; then
-    log_error "flake-npm-update failed"
+  # npm, GitLab-release and Docker pins are exact, which nix flake update can't move.
+  log_info "Running flake-repin..."
+  if ! flake-repin "$FLAKE_PATH" 2>&1; then
+    log_error "flake-repin failed"
     exit 1
   fi
 
