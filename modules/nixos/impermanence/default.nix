@@ -45,6 +45,8 @@
         ".claude"
         ".config/opencode"
         ".ssh"
+        # ares-cli's webOS device registrations (the LG TV); the key alone is in .ssh.
+        ".webos"
         ".tldrc"
         "Code"
         "Documents"
