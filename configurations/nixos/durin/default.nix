@@ -13,6 +13,14 @@ in
   system.stateVersion = "25.05";
   nix.settings.max-jobs = 12;
 
+  # durin hard-resets about once a month with nothing in its journal
+  # (task 3b9313c5). narvi's LAN address; netconsole can't go over Tailscale.
+  crashCapture = {
+    enable = true;
+    interface = "enp4s0";
+    receiverAddress = "10.0.0.32";
+  };
+
   # Cross-compilation support via QEMU binfmt emulation
   nix.settings.extra-platforms = [ "i686-linux" "aarch64-linux" ];
   boot.binfmt.emulatedSystems = [ "aarch64-linux" ];

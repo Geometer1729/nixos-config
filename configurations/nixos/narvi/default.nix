@@ -43,6 +43,8 @@ in
   networking.useDHCP = true;
   machine.hasGui = false;
   storageHealth.notificationHost = "durin";
+  # Receives durin's kernel messages and heartbeats.
+  crashCapture.receiver.interface = "eno1";
 
   services.nginx.virtualHosts.default = {
     serverName = "bbrian.xyz";

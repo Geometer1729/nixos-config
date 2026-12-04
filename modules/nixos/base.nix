@@ -11,6 +11,7 @@ in
     inputs.sops-nix.nixosModules.sops
   ] ++ (with self.nixosModules; [
     boot
+    crash-capture
     disko
     impermanence
     keep-awake
