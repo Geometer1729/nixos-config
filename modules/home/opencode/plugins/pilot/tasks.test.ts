@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { group, parseTime, sidebarSummary, taskSummary, workHours } from "./tasks.ts"
+import { group, parseTime, sidebarSummary, taskSummary, workHours, wrapName } from "./tasks.ts"
 
 const zone = "America/New_York"
 // Tuesday 2026-12-01, 15:00 in New York.
@@ -64,13 +64,14 @@ test("the sidebar lists each group's in-flight and fresh startable tasks, counti
       { description: "BRD-209", tags: ["@work"] },
       { description: "sidebar", project: "conf" },
       { description: "BRD-206", tags: ["@work"] },
+      { description: "BRD-207", tags: ["@work"] },
     ],
   }
   assert.deepEqual(sidebarSummary(reports, tuesday, zone), {
     groups: [
       {
         group: "work",
-        inFlight: { count: 3, names: ["BRD-215", "BRD-209"] },
+        inFlight: { count: 4, names: ["BRD-215", "BRD-209"] },
         startable: { count: 4, names: ["BRD-210", "BRD-204: Log the probe header"] },
       },
       {
@@ -81,4 +82,26 @@ test("the sidebar lists each group's in-flight and fresh startable tasks, counti
       { group: "other", inFlight: { count: 0, names: [] }, startable: { count: 1, names: ["Move Steam"] } },
     ],
   })
+})
+
+test("the sidebar names the last task instead of saying one more, an older one if it must", () => {
+  const reports = {
+    startable: [
+      { description: "old", tags: ["@work"], urgency: 20, entry: "20260101T000000Z" },
+      { description: "low", tags: ["@work"], urgency: 1, entry: "20261201T000000Z" },
+      { description: "high", tags: ["@work"], urgency: 9, entry: "20261201T000000Z" },
+    ],
+    agents: [{ description: "a", project: "conf" }, { description: "b", project: "conf" }, { description: "c", project: "conf" }],
+  }
+  const [work, conf] = sidebarSummary(reports, tuesday, zone).groups
+  assert.deepEqual(work?.startable, { count: 3, names: ["high", "low", "old"] })
+  assert.deepEqual(conf?.inFlight, { count: 3, names: ["a", "b", "c"] })
+})
+
+test("sidebar names wrap at words onto two lines, the second cut at its end", () => {
+  assert.deepEqual(wrapName("pilot plugin: show task status", 40), ["pilot plugin: show task status"])
+  assert.deepEqual(wrapName("pilot plugin: show task status in the TUI sidebar", 20), ["pilot plugin: show", "task status in the…"])
+  assert.deepEqual(wrapName("pilot plugin: show task status", 18), ["pilot plugin: show", "task status"])
+  assert.deepEqual(wrapName("geosurge-ai/grim-monolith#4838: Connect", 12), ["geosurge-ai/", "grim-monoli…"])
+  assert.deepEqual(wrapName("anything", 0), ["anything"])
 })

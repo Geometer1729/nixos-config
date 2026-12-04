@@ -3,7 +3,7 @@ import { jsx } from "@opentui/solid/jsx-runtime"
 import { createSignal } from "solid-js"
 
 import { Pilot, type Tasks } from "./rpc.ts"
-import type { GroupTasks, SidebarTasks, TaskList } from "./tasks.ts"
+import { type GroupTasks, type SidebarTasks, type TaskList, wrapName } from "./tasks.ts"
 
 const report = (error: unknown) => console.error("OpenCode pilot sidebar:", error)
 
@@ -35,9 +35,8 @@ export default Plugin.define({
     const total = (groups: GroupTasks[], kind: "inFlight" | "startable") =>
       groups.reduce((sum, each) => sum + each[kind].count, 0)
     // OpenTUI's truncate cuts the middle out, but a task is known by how its
-    // name starts, so cut the end to the section's measured width instead.
+    // name starts, so wrap it to the section's measured width and cut the end.
     const [width, setWidth] = createSignal(0)
-    const fit = (name: string, room: number) => room > 0 && name.length > room ? name.slice(0, Math.max(room - 1, 1)) + "…" : name
     const bullet = (name: string) => jsx("box", {
       flexDirection: "row",
       gap: 1,
@@ -45,8 +44,13 @@ export default Plugin.define({
       paddingLeft: 2,
       children: [
         text("•", theme.text.muted, { flexShrink: 0 }),
-        // The padding, the bullet and the gap take 4 columns.
-        text(fit(name, width() - 4), theme.text.base, { flexGrow: 1, flexShrink: 1, minWidth: 0 }),
+        jsx("box", {
+          flexGrow: 1,
+          flexShrink: 1,
+          minWidth: 0,
+          // The padding, the bullet and the gap take 4 columns.
+          children: wrapName(name, width() - 4).map((line) => text(line)),
+        }),
       ],
     })
     // A non-empty list: its title and count, its first names, how many more.

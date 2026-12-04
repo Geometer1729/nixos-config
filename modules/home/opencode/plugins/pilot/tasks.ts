@@ -92,7 +92,7 @@ export function group(task: TaskLike): Group {
 export interface TaskList {
   /** Every task of the group in the report. */
   count: number
-  /** The first few descriptions; fewer than count when the rest are cut or, for startable, stale. */
+  /** The first few descriptions; all of them when only one more would be left, so never "+1 more". */
   names: string[]
 }
 
@@ -100,7 +100,7 @@ export interface GroupTasks {
   group: Group
   /** As the agents report lists them. */
   inFlight: TaskList
-  /** Names are fresh tasks, by urgency. */
+  /** Names are fresh tasks by urgency, then older ones. */
   startable: TaskList
 }
 
@@ -115,17 +115,37 @@ const truncate = (text: string, max: number) => text.length > max ? text.slice(0
 
 export function sidebarSummary(reports: Pick<Reports, "startable" | "agents">, now: number, timeZone: string, top = 2): SidebarTasks {
   const fresh = freshStartable(reports.startable, now, workHours(now, timeZone))
-  const list = (each: Group, all: TaskLike[], named: TaskLike[]): TaskList => ({
-    count: all.filter((task) => group(task) === each).length,
-    names: named.filter((task) => group(task) === each).slice(0, top).map(name),
-  })
+  const startable = [...fresh, ...reports.startable.filter((task) => !fresh.includes(task))]
+  // A "+1 more" line takes the room of the task it stands for.
+  const list = (each: Group, ordered: TaskLike[]): TaskList => {
+    const tasks = ordered.filter((task) => group(task) === each)
+    return { count: tasks.length, names: tasks.slice(0, tasks.length === top + 1 ? top + 1 : top).map(name) }
+  }
   return {
     groups: groups.map((each) => ({
       group: each,
-      inFlight: list(each, reports.agents, reports.agents),
-      startable: list(each, reports.startable, fresh),
+      inFlight: list(each, reports.agents),
+      startable: list(each, startable),
     })),
   }
+}
+
+/**
+ * A name word-wrapped to `room` columns on at most `lines` lines, the last cut
+ * at its end with "…". A word longer than a line is broken. No room known: one line.
+ */
+export function wrapName(name: string, room: number, lines = 2): string[] {
+  if (room <= 1) return [name]
+  const wrapped: string[] = []
+  let rest = name
+  while (rest.length > room && wrapped.length < lines - 1) {
+    const space = rest.lastIndexOf(" ", room)
+    const cut = space > 0 ? space : room
+    wrapped.push(rest.slice(0, cut).trimEnd())
+    rest = rest.slice(cut).trimStart()
+  }
+  wrapped.push(rest.length > room ? rest.slice(0, room - 1).trimEnd() + "…" : rest)
+  return wrapped
 }
 
 /** Runs the reports the summary needs; any failure fails the whole read. */
