@@ -64,6 +64,12 @@ in
   programs.zsh.enable = true;
   security.sudo.wheelNeedsPassword = false;
 
+  # nh diffs a --target-host deploy by running dix (>= 3.0.0) on that host.
+  # 26.05 ships dix 1.4.2; use pkgs.dix once the release branch has >= 3.0.0 (26.11).
+  environment.systemPackages = [
+    inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.dix
+  ];
+
   # eMudhra intermediate keys were trivially weak (Mozilla bug 2083449); AAA was the Sectigo cross-sign path.
   # NSS 3.131.1 dropped the other emSign roots, and cacert fails on blocklisting absent roots.
   security.pki.caCertificateBlacklist = [
