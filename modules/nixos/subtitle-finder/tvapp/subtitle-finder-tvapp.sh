@@ -4,8 +4,8 @@
 # Run it from a machine on the LAN; the module doesn't install it anywhere:
 #   SITE_HOST=... nix run ~/conf#nixosConfigurations.narvi.config.scripts.subtitle-finder-tvapp.packages.subtitle-finder-tvapp
 # The TV's DNS doesn't resolve "narvi", so the app gets narvi's address at build time.
-# Installing needs the TV in webOS Developer Mode and the ares-cli device "tv": port 9922,
-# user prisoner, with the key and passphrase from the sops secret lg-devmode-key.
+# Installing uses the rooted TV's ares-cli device "tv": port 22, user root,
+# with ~/.ssh/id_ed25519 authorized on the TV. See ../README.md.
 # ares-cli copies its device list from the Nix store read-only; chmod u+w
 # ~/.webos/tv/novacom-devices.json before the first ares-setup-device.
 

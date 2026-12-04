@@ -62,23 +62,10 @@ in
     };
   };
 
-  # The TV app is installed through webOS Developer Mode, whose session must be reset
-  # before it runs out or the TV uninstalls the app.
-  systemd.services.subtitle-finder-devmode = {
-    description = "Reset the TV's webOS Developer Mode session";
-    wants = [ "network-online.target" ];
-    after = [ "network-online.target" ];
-    startAt = "*-*-* 06:00:00";
-    environment.SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
-    serviceConfig = hardening // {
-      Type = "oneshot";
-      ExecStart = "${pkgs.python3.interpreter} -I ${./devmode.py} ${config.sops.secrets.subtitle-finder-tv.path}";
-    };
-  };
-  systemd.timers.subtitle-finder-devmode.timerConfig.RandomizedDelaySec = "1h";
-
-  # The TV app: a launcher for tv.html, installed through Developer Mode. Run from a
-  # workstation, not installed here; see tvapp/subtitle-finder-tvapp.sh.
+  # The rooted TV keeps the app through Homebrew Channel; it needs no LG developer
+  # session renewal. See README.md for access and the TV's root configuration.
+  # Build/install the tv.html launcher from a workstation on the TV's LAN;
+  # see tvapp/subtitle-finder-tvapp.sh.
   scripts.subtitle-finder-tvapp = {
     directory = ./tvapp;
     enable = false;
