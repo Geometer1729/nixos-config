@@ -7,8 +7,9 @@ import { automaticTitle, isDelegation, parseModel, VoiceSessions } from "./deleg
 import { excerpts, type MessageLike, minutesAgo, overview, type Row, search } from "./overview.ts"
 import { client, readState, rowFor, unarchivedRoots } from "./state.ts"
 import { monitor } from "./monitor.ts"
-import { readReports, taskSummary } from "./tasks.ts"
-import { exportTasks, taskUpdateDescription, watchTasks } from "./taskupdates.ts"
+import { Pilot, type Tasks } from "./rpc.ts"
+import { readReports, type SidebarTasks, taskSummary } from "./tasks.ts"
+import { exportTasks, sidebar, taskUpdateDescription, watchTasks } from "./taskupdates.ts"
 import { settles, waitUntil } from "./wait.ts"
 import {
   claims, closedSessions, freeBytes, isOpen, keeps, listWorktrees, openSessions, type Places, prune, taskLabel, tuiDirectories, within,
@@ -89,7 +90,19 @@ export default Plugin.define({
       : undefined
     const voiceSessions = new VoiceSessions()
     const announced = new Map<string, string>()
-    if (task && agent) watchTasks(task, agent)
+    if (task && agent) watchTasks(task, agent, timeZone)
+
+    // The TUI sidebar's Tasks section (tui.ts).
+    const rpc = await ctx.rpc.register(Pilot, {
+      tasks: async (): Promise<Tasks> => {
+        const summary = sidebar().summary
+        return summary ? { summary } : {}
+      },
+    })
+    const emit = (summary: SidebarTasks) => {
+      rpc.events.emit("tasks", { summary }).catch(report)
+    }
+    sidebar().emitters.add(emit)
 
     const latestReply = async (id: string, signal: AbortSignal) => {
       const api = await client()
@@ -556,5 +569,10 @@ export default Plugin.define({
         },
       })
     })
+
+    return async () => {
+      sidebar().emitters.delete(emit)
+      await rpc.dispose()
+    }
   },
 })

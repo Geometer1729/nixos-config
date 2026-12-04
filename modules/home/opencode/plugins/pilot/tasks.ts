@@ -50,15 +50,19 @@ function label(task: TaskLike): string {
 }
 
 /**
- * Startable tasks less than a month old come first by urgency, work tasks
- * first during work hours. Older ones are only counted: they need re-examining,
- * not starting.
+ * Startable tasks less than a month old, by urgency, work tasks first during
+ * work hours. Older ones are left out: they need re-examining, not starting.
  */
-export function taskSummary(reports: Reports, now: number, timeZone: string, top = 5): string {
+function freshStartable(startable: TaskLike[], now: number, atWork: boolean): TaskLike[] {
   const stale = (task: TaskLike) => now - (parseTime(task.entry) ?? now) > monthMs
-  const atWork = workHours(now, timeZone)
-  const fresh = reports.startable.filter((task) => !stale(task)).sort((a, b) =>
+  return startable.filter((task) => !stale(task)).sort((a, b) =>
     (atWork ? Number(isWork(b)) - Number(isWork(a)) : 0) || (b.urgency ?? 0) - (a.urgency ?? 0))
+}
+
+/** Fresh startable tasks first, as freshStartable orders them; older ones are only counted. */
+export function taskSummary(reports: Reports, now: number, timeZone: string, top = 5): string {
+  const atWork = workHours(now, timeZone)
+  const fresh = freshStartable(reports.startable, now, atWork)
   const old = reports.startable.length - fresh.length
   return [
     "The user's Taskwarrior tasks, as of their latest words. Load the pilot skill to rank them, link sessions to them, or start one.",
@@ -71,6 +75,57 @@ export function taskSummary(reports: Reports, now: number, timeZone: string, top
     `- Waiting on others: ${reports.waiting.length}.`,
     `- Over a month old, to re-examine rather than start: ${old}.`,
   ].join("\n")
+}
+
+// The TUI sidebar's Tasks section (tui.ts): each group's in-flight and startable tasks.
+
+export const groups = ["work", "conf", "other"] as const
+export type Group = (typeof groups)[number]
+
+/** `+@work` wins over the project, so a work task in project conf counts as work. */
+export function group(task: TaskLike): Group {
+  if (isWork(task)) return "work"
+  if (task.project === "conf" || task.project?.startsWith("conf.")) return "conf"
+  return "other"
+}
+
+export interface TaskList {
+  /** Every task of the group in the report. */
+  count: number
+  /** The first few descriptions; fewer than count when the rest are cut or, for startable, stale. */
+  names: string[]
+}
+
+export interface GroupTasks {
+  group: Group
+  /** As the agents report lists them. */
+  inFlight: TaskList
+  /** Names are fresh tasks, by urgency. */
+  startable: TaskList
+}
+
+export interface SidebarTasks {
+  /** One per group, in `groups` order. */
+  groups: GroupTasks[]
+}
+
+/** The sidebar truncates to its width; this only bounds what crosses the RPC. */
+const name = (task: TaskLike) => truncate(task.description.replace(/\s+/g, " ").trim(), 120)
+const truncate = (text: string, max: number) => text.length > max ? text.slice(0, max - 1) + "…" : text
+
+export function sidebarSummary(reports: Pick<Reports, "startable" | "agents">, now: number, timeZone: string, top = 2): SidebarTasks {
+  const fresh = freshStartable(reports.startable, now, workHours(now, timeZone))
+  const list = (each: Group, all: TaskLike[], named: TaskLike[]): TaskList => ({
+    count: all.filter((task) => group(task) === each).length,
+    names: named.filter((task) => group(task) === each).slice(0, top).map(name),
+  })
+  return {
+    groups: groups.map((each) => ({
+      group: each,
+      inFlight: list(each, reports.agents, reports.agents),
+      startable: list(each, reports.startable, fresh),
+    })),
+  }
 }
 
 /** Runs the reports the summary needs; any failure fails the whole read. */

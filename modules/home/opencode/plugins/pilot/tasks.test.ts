@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { parseTime, taskSummary, workHours } from "./tasks.ts"
+import { group, parseTime, sidebarSummary, taskSummary, workHours } from "./tasks.ts"
 
 const zone = "America/New_York"
 // Tuesday 2026-12-01, 15:00 in New York.
@@ -38,4 +38,47 @@ test("the summary leads with fresh startable work, work first during work hours,
   assert.match(weekday, /Over a month old, to re-examine rather than start: 1\./)
   assert.match(taskSummary(reports, saturday, zone), /First: "Move Steam" \(WorkCenter\); "BRD-204/)
   assert.match(taskSummary({ startable: [], agents: [], waiting: [] }, tuesday, zone), /Startable, no session yet: 0\.\n/)
+})
+
+test("the sidebar groups tasks as work, conf or other, with +@work winning over the project", () => {
+  assert.equal(group({ description: "a", project: "conf", tags: ["@work"] }), "work")
+  assert.equal(group({ description: "b", project: "conf" }), "conf")
+  assert.equal(group({ description: "c", project: "conf.boot" }), "conf")
+  assert.equal(group({ description: "d", project: "config" }), "other")
+  assert.equal(group({ description: "e" }), "other")
+})
+
+test("the sidebar lists each group's in-flight and fresh startable tasks, counting them all", () => {
+  const reports = {
+    startable: [
+      { description: "Move Steam", project: "WorkCenter", urgency: 15, entry: "20261116T000000Z" },
+      { description: "BRD-204:  Log the\nprobe header", tags: ["@work"], urgency: 7, entry: "20261201T190000Z" },
+      { description: "flake: lock URLs", project: "conf", urgency: 9, entry: "20261125T000000Z" },
+      { description: "old PR", tags: ["@work"], urgency: 20, entry: "20260101T000000Z" },
+      { description: "BRD-210", tags: ["@work"], urgency: 8, entry: "20261201T190000Z" },
+      { description: "BRD-211", tags: ["@work"], urgency: 1, entry: "20261201T190000Z" },
+    ],
+    agents: [
+      { description: "durin resets", project: "conf" },
+      { description: "BRD-215", tags: ["@work"] },
+      { description: "BRD-209", tags: ["@work"] },
+      { description: "sidebar", project: "conf" },
+      { description: "BRD-206", tags: ["@work"] },
+    ],
+  }
+  assert.deepEqual(sidebarSummary(reports, tuesday, zone), {
+    groups: [
+      {
+        group: "work",
+        inFlight: { count: 3, names: ["BRD-215", "BRD-209"] },
+        startable: { count: 4, names: ["BRD-210", "BRD-204: Log the probe header"] },
+      },
+      {
+        group: "conf",
+        inFlight: { count: 2, names: ["durin resets", "sidebar"] },
+        startable: { count: 1, names: ["flake: lock URLs"] },
+      },
+      { group: "other", inFlight: { count: 0, names: [] }, startable: { count: 1, names: ["Move Steam"] } },
+    ],
+  })
 })

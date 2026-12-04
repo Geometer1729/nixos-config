@@ -6,6 +6,7 @@ import type { OpenCodeClient } from "@opencode/client"
 import { wake } from "./monitor.ts"
 import { clean, truncate } from "./overview.ts"
 import { client, ForeignProcess } from "./state.ts"
+import { readReports, type SidebarTasks, sidebarSummary } from "./tasks.ts"
 
 // Wakes the user's pilot session with a [Task update] when a Taskwarrior task is
 // completed or deleted, or a new one appears, whoever made the change: the user, an agent, or
@@ -96,18 +97,44 @@ export async function pilotSession(api: OpenCodeClient, agent: string, signal: A
   return page.data.filter((session) => session.agent === agent).sort((a, b) => b.time.updated - a.time.updated)[0]?.id
 }
 
+// The TUI sidebar's task summary, refreshed by the watcher each poll. It outlives
+// watcher generations, and each location's RPC registration adds an emitter;
+// an event from any of them reaches every TUI. Locations of an older generation
+// can outlive a reload, and their RPC validates the older shape, so the key
+// names the shape: bump it whenever SidebarTasks or the Pilot schemas change.
+interface Sidebar {
+  summary?: SidebarTasks
+  emitters: Set<(summary: SidebarTasks) => void>
+}
+const sidebarKey = "__confOpenCodeTaskSidebar3"
+const sidebarHost = globalThis as typeof globalThis & { [sidebarKey]?: Sidebar }
+
+export function sidebar(): Sidebar {
+  return sidebarHost[sidebarKey] ??= { emitters: new Set() }
+}
+
+export function publishSidebar(summary: SidebarTasks) {
+  const shared = sidebar()
+  if (JSON.stringify(shared.summary) === JSON.stringify(summary)) return
+  shared.summary = summary
+  const [emit] = shared.emitters
+  emit?.(summary)
+}
+
 export class TaskWatcher {
   private readonly stop = new AbortController()
   private timer: ReturnType<typeof setInterval> | undefined
   private busy = false
   private readonly task: string
   private readonly agent: string
+  private readonly timeZone: string
   /** UUID → status as of the last check; the first check only records it. */
   snapshot: Map<string, string> | undefined
 
-  constructor(task: string, agent: string, snapshot: Map<string, string> | undefined) {
+  constructor(task: string, agent: string, timeZone: string, snapshot: Map<string, string> | undefined) {
     this.task = task
     this.agent = agent
+    this.timeZone = timeZone
     this.snapshot = snapshot
   }
 
@@ -139,6 +166,11 @@ export class TaskWatcher {
     const signal = AbortSignal.any([this.stop.signal, AbortSignal.timeout(15_000)])
     // Only the shared service reports, or every `opencode run` would too.
     const api = await client()
+    // Every poll, not only on a change: which startable tasks lead depends on the time too.
+    // A failure here must not hold up the task updates.
+    await readReports(this.task, signal)
+      .then((reports) => publishSidebar(sidebarSummary(reports, Date.now(), this.timeZone)))
+      .catch((error) => { if (!signal.aborted) console.error("OpenCode pilot task sidebar:", error) })
     const tasks = await exportTasks(this.task, signal)
     const current = new Map(tasks.map((task) => [task.uuid, task.status]))
     const previous = this.snapshot
@@ -166,11 +198,11 @@ export class TaskWatcher {
 const generation = import.meta.url
 const host = globalThis as typeof globalThis & { __confOpenCodeTaskWatcher?: { generation: string; watcher: TaskWatcher } }
 
-export function watchTasks(task: string, agent: string) {
+export function watchTasks(task: string, agent: string, timeZone: string) {
   const existing = host.__confOpenCodeTaskWatcher
   if (existing?.generation === generation) return
   existing?.watcher.close()
-  const created = new TaskWatcher(task, agent, existing?.watcher.snapshot)
+  const created = new TaskWatcher(task, agent, timeZone, existing?.watcher.snapshot)
   host.__confOpenCodeTaskWatcher = { generation, watcher: created }
   created.start()
 }

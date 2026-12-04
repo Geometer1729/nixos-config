@@ -381,6 +381,9 @@ in
         # phone-side ios_voice_* tools. It also wakes the latest `agent` session with a
         # [Task update] when a Taskwarrior task is completed, deleted or appears (pilot/taskupdates.ts),
         # and lists and prunes work worktrees, which open tasks keep (pilot/worktrees.ts).
+        # Its TUI half adds a Tasks section to the session sidebar: in-flight and startable
+        # tasks grouped as work, conf and the rest, with counts and a few names each,
+        # refreshed each poll (pilot/tui.ts).
         # Calls switch to `model`: replies are spoken, so latency
         # matters. On 2026-11-23 Sol took ~3.6s a short turn and Sol Fast ~2.5s, but Fast uses
         # twice the ChatGPT plan allowance; turns are short, so standard speed costs little time.
