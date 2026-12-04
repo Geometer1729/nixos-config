@@ -14,6 +14,8 @@ export interface TaskLike {
   urgency?: number
   /** Taskwarrior's compact UTC time, e.g. 20261116T203000Z. */
   entry?: string
+  /** Linked sessions, space-separated `<host>:<session ID>`. */
+  opencode?: string
 }
 
 export interface Reports {
@@ -77,7 +79,9 @@ export function taskSummary(reports: Reports, now: number, timeZone: string, top
   ].join("\n")
 }
 
-// The TUI sidebar's Tasks section (tui.ts): each group's in-flight and startable tasks.
+// The TUI sidebar's Tasks section (tui.ts): each group's work in flight, paused
+// and startable. In flight counts sessions, not tasks: tabs are what the user
+// works in, and one session can carry several tasks (an issue and its sub-issue).
 
 export const groups = ["work", "conf", "other"] as const
 export type Group = (typeof groups)[number]
@@ -89,17 +93,25 @@ export function group(task: TaskLike): Group {
   return "other"
 }
 
+/** What is known of a linked session, by its `<host>:<session ID>` link. */
+export interface LinkedSession {
+  title?: string
+  /** Open in some TUI, or running. */
+  live: boolean
+}
+
 export interface TaskList {
-  /** Every task of the group in the report. */
   count: number
-  /** The first few descriptions; all of them when only one more would be left, so never "+1 more". */
+  /** The first few names; all of them when only one more would be left, so never "+1 more". */
   names: string[]
 }
 
 export interface GroupTasks {
   group: Group
-  /** As the agents report lists them. */
+  /** Live sessions of in-progress tasks, named by their titles, in the agents report's order. */
   inFlight: TaskList
+  /** In-progress tasks none of whose sessions is live. */
+  paused: number
   /** Names are fresh tasks by urgency, then older ones. */
   startable: TaskList
 }
@@ -109,23 +121,49 @@ export interface SidebarTasks {
   groups: GroupTasks[]
 }
 
-/** The sidebar truncates to its width; this only bounds what crosses the RPC. */
-const name = (task: TaskLike) => truncate(task.description.replace(/\s+/g, " ").trim(), 120)
+/** The sidebar wraps and cuts to its width; this only bounds what crosses the RPC. */
+const clean = (text: string) => truncate(text.replace(/\s+/g, " ").trim(), 120)
 const truncate = (text: string, max: number) => text.length > max ? text.slice(0, max - 1) + "…" : text
+const name = (task: TaskLike) => clean(task.description)
 
-export function sidebarSummary(reports: Pick<Reports, "startable" | "agents">, now: number, timeZone: string, top = 2): SidebarTasks {
+/** A task's session links, `<host>:<session ID>`. */
+export const links = (task: TaskLike) => task.opencode?.split(/\s+/).filter(Boolean) ?? []
+
+/**
+ * A link missing from `sessions` (another host's, or one that couldn't be read)
+ * counts as live: only a session known to be closed and idle pauses its task.
+ * A task with several live sessions counts under its first. A session counts in
+ * the first group of its tasks, in `groups` order.
+ */
+export function sidebarSummary(
+  reports: Pick<Reports, "startable" | "agents">, now: number, timeZone: string,
+  sessions: ReadonlyMap<string, LinkedSession> = new Map(), top = 2,
+): SidebarTasks {
   const fresh = freshStartable(reports.startable, now, workHours(now, timeZone))
   const startable = [...fresh, ...reports.startable.filter((task) => !fresh.includes(task))]
-  // A "+1 more" line takes the room of the task it stands for.
-  const list = (each: Group, ordered: TaskLike[]): TaskList => {
-    const tasks = ordered.filter((task) => group(task) === each)
-    return { count: tasks.length, names: tasks.slice(0, tasks.length === top + 1 ? top + 1 : top).map(name) }
+  const live = new Map<string, { title: string; group: Group }>()
+  const paused: TaskLike[] = []
+  for (const task of reports.agents) {
+    // The agents report only has linked tasks; one without links stands alone.
+    const linked = links(task)
+    const link = linked.length === 0 ? `task:${task.description}` : linked.find((each) => sessions.get(each)?.live ?? true)
+    if (link === undefined) {
+      paused.push(task)
+      continue
+    }
+    const known = live.get(link)
+    if (!known) live.set(link, { title: clean(sessions.get(link)?.title || task.description), group: group(task) })
+    else if (groups.indexOf(group(task)) < groups.indexOf(known.group)) known.group = group(task)
   }
+  // A "+1 more" line takes the room of the name it stands for.
+  const list = (names: string[]): TaskList =>
+    ({ count: names.length, names: names.slice(0, names.length === top + 1 ? top + 1 : top) })
   return {
     groups: groups.map((each) => ({
       group: each,
-      inFlight: list(each, reports.agents),
-      startable: list(each, startable),
+      inFlight: list([...live.values()].filter((item) => item.group === each).map((item) => item.title)),
+      paused: paused.filter((task) => group(task) === each).length,
+      startable: list(startable.filter((task) => group(task) === each).map(name)),
     })),
   }
 }

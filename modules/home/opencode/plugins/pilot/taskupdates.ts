@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process"
+import { hostname } from "node:os"
 import { promisify } from "node:util"
 
 import type { OpenCodeClient } from "@opencode/client"
@@ -6,7 +7,8 @@ import type { OpenCodeClient } from "@opencode/client"
 import { wake } from "./monitor.ts"
 import { clean, truncate } from "./overview.ts"
 import { client, ForeignProcess } from "./state.ts"
-import { readReports, type SidebarTasks, sidebarSummary } from "./tasks.ts"
+import { type LinkedSession, links, readReports, type SidebarTasks, sidebarSummary, type TaskLike } from "./tasks.ts"
+import { openSessions } from "./worktrees.ts"
 
 // Wakes the user's pilot session with a [Task update] when a Taskwarrior task is
 // completed or deleted, or a new one appears, whoever made the change: the user, an agent, or
@@ -106,11 +108,35 @@ interface Sidebar {
   summary?: SidebarTasks
   emitters: Set<(summary: SidebarTasks) => void>
 }
-const sidebarKey = "__confOpenCodeTaskSidebar3"
+const sidebarKey = "__confOpenCodeTaskSidebar4"
 const sidebarHost = globalThis as typeof globalThis & { [sidebarKey]?: Sidebar }
 
 export function sidebar(): Sidebar {
   return sidebarHost[sidebarKey] ??= { emitters: new Set() }
+}
+
+/**
+ * This host's sessions linked to the tasks: live when some TUI has one open or it
+ * is running. Without the notifications plugin there is no open set, so all are
+ * live. A session that can't be read is left out, which counts it as live too.
+ */
+export async function linkedSessions(api: OpenCodeClient, tasks: TaskLike[], signal: AbortSignal): Promise<Map<string, LinkedSession>> {
+  const prefix = `${hostname()}:`
+  const open = openSessions()
+  const ids = new Set(tasks.flatMap(links).filter((link) => link.startsWith(prefix)).map((link) => link.slice(prefix.length)))
+  const read = await Promise.all([...ids].map(async (id) => {
+    const session = await api.session.get({ sessionID: id }, { signal }).catch(() => undefined)
+    if (!session) return []
+    // While a run goes, idle still holds the previous run's end.
+    const { busy, idle } = session.time
+    const running = busy !== undefined && (idle === undefined || busy > idle)
+    const entry: [string, LinkedSession] = [prefix + id, {
+      ...(session.title ? { title: session.title } : {}),
+      live: open === undefined || open.has(id) || running,
+    }]
+    return [entry]
+  }))
+  return new Map(read.flat())
 }
 
 export function publishSidebar(summary: SidebarTasks) {
@@ -169,7 +195,10 @@ export class TaskWatcher {
     // Every poll, not only on a change: which startable tasks lead depends on the time too.
     // A failure here must not hold up the task updates.
     await readReports(this.task, signal)
-      .then((reports) => publishSidebar(sidebarSummary(reports, Date.now(), this.timeZone)))
+      .then(async (reports) => {
+        const sessions = await linkedSessions(api, reports.agents, signal)
+        publishSidebar(sidebarSummary(reports, Date.now(), this.timeZone, sessions))
+      })
       .catch((error) => { if (!signal.aborted) console.error("OpenCode pilot task sidebar:", error) })
     const tasks = await exportTasks(this.task, signal)
     const current = new Map(tasks.map((task) => [task.uuid, task.status]))

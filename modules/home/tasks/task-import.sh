@@ -1,7 +1,7 @@
 # Usage: task-import
 # Imports Linear issues, GitHub PRs and Slack To-dos with bugwarrior, then makes each issue
-# depend on its open PRs and sub-issues so the work shows once, and marks it
-# +waiting while only sub-issues assigned to other people are left. Run it on one host only
+# depend on its open sub-issues and each PR on its issues, so the work shows once,
+# and marks an issue +waiting while only sub-issues assigned to other people are left. Run it on one host only
 # (tasks.import.enable): two replicas importing before they sync would
 # duplicate tasks.
 # Exits non-zero if any bugwarrior target failed, after finishing the rest.
@@ -65,12 +65,17 @@ if grep -q '^ERROR:.*Aborted \[' <<<"$output"; then
   status=1
 fi
 
-# An issue depends on the tasks of its attached PRs (Linear attaches them from
-# the branch name or magic words) and of its open sub-issues; the import only
-# brings in sub-issues assigned to me. While every open sub-issue is assigned
-# to someone else, the issue is +waiting instead of +next; an unassigned one
-# may still be mine, so it keeps the issue +next. importwaiting marks the
-# +waiting the import added, the only kind it takes away again.
+# An issue depends on the tasks of its open sub-issues; the import only brings
+# in sub-issues assigned to me. While every open sub-issue is assigned to
+# someone else, the issue is +waiting instead of +next; an unassigned one may
+# still be mine, so it keeps the issue +next. importwaiting marks the +waiting
+# the import added, the only kind it takes away again.
+# A PR is part of its issues' work (Linear attaches PRs from the branch name or
+# magic words, and one issue often takes several), so its task depends on
+# theirs and stays hidden behind them. Once they close, a PR still open shows
+# again, asking to be merged or closed. Issues used to depend on their PRs
+# instead; that edge is dropped first, in the issue's line, so the two never
+# form a cycle.
 issues=$(linear '{ viewer { assignedIssues(filter: {state: {type: {in: ["unstarted", "started"]}}}) { nodes {
   identifier attachments { nodes { url } }
   children(filter: {state: {type: {nin: ["completed", "canceled", "duplicate"]}}}) { nodes { identifier assignee { isMe } } }
@@ -80,20 +85,25 @@ task status:pending '( linearidentifier.any: or githuburl.any: )' export |
     (map(select(.githuburl) | {key: .githuburl, value: .uuid}) | from_entries) as $prs
     | (map(select(.linearidentifier) | {key: .linearidentifier, value: .uuid}) | from_entries) as $subs
     | ($issues.data.viewer.assignedIssues.nodes | map({key: .identifier, value: .}) | from_entries) as $linear
+    | (map({key: .uuid, value: (.depends // [])}) | from_entries) as $depends
     | .[] | select(.linearidentifier) as $task
     | $linear[$task.linearidentifier] // empty
     | .children.nodes as $open
     | (any($task.tags[]?; . == "waiting")) as $tagged
     | (($open | length > 0) and all($open[]; .assignee != null and .assignee.isMe == false)) as $waiting
-    | [.attachments.nodes[].url | $prs[.] // empty]
-      + [$open[].identifier | $subs[.] // empty]
-      | map(select(IN($task.depends // [] | .[]) | not) | "depends:\(.)")
-      + if $waiting and ($tagged or $task.importwaiting | not) then ["+waiting", "-next", "importwaiting:now"]
-        elif ($waiting | not) and $task.importwaiting and $tagged then ["-waiting", "+next", "importwaiting:"]
-        elif ($waiting | not) and $task.importwaiting then ["importwaiting:"]
-        else [] end
-    | select(length > 0)
-    | "\($task.uuid) \(join(" "))"' |
+    | [.attachments.nodes[].url | $prs[.] // empty] as $attached
+    | (
+        [$open[].identifier | $subs[.] // empty | select(IN($depends[$task.uuid][]) | not) | "depends:\(.)"]
+        + [$attached[] | select(IN($depends[$task.uuid][])) | "depends:-\(.)"]
+        + if $waiting and ($tagged or $task.importwaiting | not) then ["+waiting", "-next", "importwaiting:now"]
+          elif ($waiting | not) and $task.importwaiting and $tagged then ["-waiting", "+next", "importwaiting:"]
+          elif ($waiting | not) and $task.importwaiting then ["importwaiting:"]
+          else [] end
+        | select(length > 0)
+        | "\($task.uuid) \(join(" "))"
+      ), (
+        $attached[] | select(IN($depends[.][]; $task.uuid) | not) | "\(.) depends:\($task.uuid)"
+      )' |
   while read -r -a modification; do
     task rc.confirmation=off "${modification[0]}" modify "${modification[@]:1}"
   done

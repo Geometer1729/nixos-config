@@ -26,8 +26,8 @@ const tasks = {
           type: "array",
           items: {
             type: "object",
-            properties: { group: { type: "string" }, inFlight: list, startable: list },
-            required: ["group", "inFlight", "startable"],
+            properties: { group: { type: "string" }, inFlight: list, paused: { type: "integer" }, startable: list },
+            required: ["group", "inFlight", "paused", "startable"],
             additionalProperties: false,
           },
         },

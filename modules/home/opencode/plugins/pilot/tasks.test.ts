@@ -72,14 +72,16 @@ test("the sidebar lists each group's in-flight and fresh startable tasks, counti
       {
         group: "work",
         inFlight: { count: 4, names: ["BRD-215", "BRD-209"] },
+        paused: 0,
         startable: { count: 4, names: ["BRD-210", "BRD-204: Log the probe header"] },
       },
       {
         group: "conf",
         inFlight: { count: 2, names: ["durin resets", "sidebar"] },
+        paused: 0,
         startable: { count: 1, names: ["flake: lock URLs"] },
       },
-      { group: "other", inFlight: { count: 0, names: [] }, startable: { count: 1, names: ["Move Steam"] } },
+      { group: "other", inFlight: { count: 0, names: [] }, paused: 0, startable: { count: 1, names: ["Move Steam"] } },
     ],
   })
 })
@@ -96,6 +98,37 @@ test("the sidebar names the last task instead of saying one more, an older one i
   const [work, conf] = sidebarSummary(reports, tuesday, zone).groups
   assert.deepEqual(work?.startable, { count: 3, names: ["high", "low", "old"] })
   assert.deepEqual(conf?.inFlight, { count: 3, names: ["a", "b", "c"] })
+})
+
+test("in flight counts live sessions by title; tasks whose sessions are all closed and idle are paused", () => {
+  const reports = {
+    startable: [],
+    agents: [
+      { description: "BRD-225", tags: ["@work"], opencode: "durin:vercel" },
+      { description: "BRD-226", tags: ["@work"], opencode: "durin:vercel" },
+      { description: "BRD-215", tags: ["@work"], opencode: "durin:closed durin:bytespider" },
+      { description: "Post-quantum", tags: ["@work"], opencode: "durin:quantum" },
+      { description: "Bot verification", tags: ["@work"], opencode: "durin:gone" },
+      { description: "durin resets", project: "conf", opencode: "gimli:elsewhere" },
+      { description: "sidebar", project: "conf", opencode: "durin:sidebar" },
+      { description: "sidebar follow-up", tags: ["@work"], opencode: "durin:sidebar" },
+    ],
+  }
+  const sessions = new Map([
+    ["durin:vercel", { title: "BRD-223: Vercel connector", live: true }],
+    ["durin:closed", { title: "Old BRD-215 attempt", live: false }],
+    ["durin:bytespider", { title: "BRD-215: Find a way", live: true }],
+    ["durin:quantum", { title: "Post-quantum migration", live: false }],
+    ["durin:gone", { live: false }],
+    ["durin:sidebar", { live: true }],
+  ])
+  const [work, conf] = sidebarSummary(reports, tuesday, zone, sessions, 5).groups
+  // The sidebar session holds a work task too, so it counts as work, named by its first task.
+  assert.deepEqual(work?.inFlight, { count: 3, names: ["BRD-223: Vercel connector", "BRD-215: Find a way", "sidebar"] })
+  assert.equal(work?.paused, 2)
+  // Another host's session is taken as live: only a known closed one pauses.
+  assert.deepEqual(conf?.inFlight, { count: 1, names: ["durin resets"] })
+  assert.equal(conf?.paused, 0)
 })
 
 test("sidebar names wrap at words onto two lines, the second cut at its end", () => {

@@ -61,10 +61,12 @@ export default Plugin.define({
         ? [text(`+${tasks.count - tasks.names.length} more`, theme.text.muted, { paddingLeft: 2 })]
         : []),
     ]
-    // Each group with tasks: its name, then its in-flight and startable lists.
-    const group = (tasks: GroupTasks) => tasks.inFlight.count + tasks.startable.count === 0 ? [] : [
+    // Each group with tasks: its name, its sessions in flight, its paused tasks
+    // (sessions closed and idle: resume, unlink or close them), its startable tasks.
+    const group = (tasks: GroupTasks) => tasks.inFlight.count + tasks.paused + tasks.startable.count === 0 ? [] : [
       jsx("text", { fg: theme.text.base, wrapMode: "none", children: jsx("b", { children: tasks.group }) }),
       ...list("in flight", tasks.inFlight),
+      ...(tasks.paused > 0 ? [text(`paused ${tasks.paused}`, theme.text.muted, { paddingLeft: 1 })] : []),
       ...list("startable", tasks.startable),
     ]
 

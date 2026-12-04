@@ -49,7 +49,8 @@ Collect these in one pass:
   such as his ready PRs, and Linear issues whose open sub-issues are all
   assigned to someone else (the import tags these and sets `importwaiting`).
   An unassigned sub-issue keeps its issue out of here. An issue with open
-  sub-issues of his own is blocked on their tasks instead.
+  sub-issues of his own is blocked on their tasks instead. A PR attached to an
+  open Linear issue is blocked on the issue's task, so the issue stands for it.
 - **His plan,** under **work focus** (weekdays 9:00 to 17:00 Eastern, or he
   asks about work): the P section of his latest update post in `#fap`. Find
   it with `slack_search_public`, query
@@ -127,8 +128,11 @@ Sort everything into these groups, in this order:
      first.
 7. **Re-examine:** tasks that need a decision about their fate, not a session:
    inbox items (no `next`, `someday` or `waiting` tag), tasks created over a
-   month ago (`entry`), worktrees Worktrees says to ask about, and anything
-   moved here above. Propose one fate each:
+   month ago (`entry`), worktrees Worktrees says to ask about, PR tasks
+   (`githuburl`) whose `depends` names a closed Linear issue task (the import
+   hides a PR behind its issues, so one showing after they closed was left
+   behind: propose merging or closing it), and anything moved here above.
+   Propose one fate each:
    tags (`+next`, `+someday`, `+agent`, a project), closing it at its source
    (merge or close the PR, close the Linear issue), or where to queue it.
 
