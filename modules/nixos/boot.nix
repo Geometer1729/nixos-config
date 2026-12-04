@@ -1,4 +1,11 @@
-{ lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
+let
+  inherit (config.boot.loader.efi) efiSysMountPoint;
+  efiDir = "${efiSysMountPoint}/EFI";
+  # The bootloader id nixpkgs' install-grub derives (EFI/NixOS-boot here).
+  grubEfi = "${efiDir}/NixOS${lib.replaceStrings [ "/" ] [ "-" ] efiSysMountPoint}/grubx64.efi";
+  fallbackEfi = "${efiDir}/BOOT/BOOTX64.EFI";
+in
 {
   boot = {
     #kernel.sysctl = {
@@ -14,6 +21,16 @@
         device = "nodev";
         efiSupport = true;
         configurationLimit = 20;
+        # Firmware boots EFI/BOOT/BOOTX64.EFI when it has no NVRAM entry, which
+        # a BIOS update or CMOS reset can wipe. Keep that path a copy of this
+        # GRUB rather than whatever bootloader last put a file there.
+        extraInstallCommands = ''
+          if ! ${pkgs.diffutils}/bin/cmp -s ${grubEfi} ${fallbackEfi}; then
+            ${pkgs.coreutils}/bin/mkdir -p ${efiDir}/BOOT
+            ${pkgs.coreutils}/bin/cp ${grubEfi} ${fallbackEfi}.tmp
+            ${pkgs.coreutils}/bin/mv ${fallbackEfi}.tmp ${fallbackEfi}
+          fi
+        '';
       };
     };
   };
