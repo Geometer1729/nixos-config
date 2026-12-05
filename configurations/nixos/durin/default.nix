@@ -8,6 +8,7 @@ in
   networking.hostName = "durin";
   machine.hasGui = true;
   networking.interfaces.enp4s0.wakeOnLan.enable = true;
+  slopfactory.address = "10.8.0.3";
   amd = true;
   drive = "/dev/nvme0n1";
   system.stateVersion = "25.05";

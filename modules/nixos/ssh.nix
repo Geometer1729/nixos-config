@@ -13,6 +13,10 @@ in
   users.users.${config.mainUser}.openssh.authorizedKeys.keys = keys;
   users.users.root.openssh.authorizedKeys.keys = keys;
 
+  # Client Host blocks whose addresses stay out of this public repo (a friend's
+  # network): HostName lines that ~/.ssh/config Includes first (modules/home/ssh).
+  sops.secrets.ssh-hosts.owner = config.mainUser;
+
   programs.ssh.knownHosts = {
     durin.publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKpLa0qnwzKS2Au6VkrfD8Yo7U9udsRJMhzDBxEv6fx0";
     narvi.publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICtJxLeb6qRxO7NUBqrptGwY/UoHAUhqauY7IwhVzg+z";

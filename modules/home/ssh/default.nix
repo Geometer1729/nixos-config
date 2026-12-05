@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, osConfig, pkgs, ... }:
 let
   me = {
     User = "bbrian";
@@ -31,6 +31,8 @@ in
   programs.ssh = {
     enable = true;
     enableDefaultConfig = false;
+    # Secret HostNames (modules/nixos/ssh.nix). Included first, so they win.
+    includes = [ osConfig.sops.secrets.ssh-hosts.path ];
     settings = {
       # Set TERM for hosts that don't have ghostty terminfo
       "*" = {
@@ -41,11 +43,9 @@ in
         ProxyCommand = "${pkgs.tailscale}/bin/tailscale nc %h %p";
         inherit (me) User;
       };
-      tub = me // {
-        HostName = "jsh.gov";
-      };
+      # HostNames come from the secret include above.
+      tub = me;
       capitol = me // {
-        HostName = "192.168.1.227";
         ProxyJump = "tub";
       };
     };

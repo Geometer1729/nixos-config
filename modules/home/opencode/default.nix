@@ -109,11 +109,13 @@ let
   # Plugins call Hyprland, so wait for the session environment where there is one.
   serveTarget = if machine.hasGui then "graphical-session.target" else "default.target";
   lspServers = import ./lsp-servers.nix;
-  # opencode-remote's zsh completion: the machines other than this one.
+  # opencode-remote's zsh completion: the machines other than this one, and
+  # slopfactory where this host has its WireGuard tunnel (modules/nixos/slopfactory.nix).
   remoteCompletion = pkgs.writeTextDir "share/zsh/site-functions/_opencode-remote"
     (builtins.replaceStrings [ "@hosts@" "@jq@" ]
       [
-        (lib.concatStringsSep " " (lib.remove osConfig.networking.hostName [ "durin" "gimli" "narvi" ]))
+        (lib.concatStringsSep " " (lib.remove osConfig.networking.hostName [ "durin" "gimli" "narvi" ]
+          ++ lib.optional (osConfig.slopfactory.address != null) "slopfactory"))
         (lib.getExe pkgs.jq)
       ]
       (builtins.readFile ./launch/_opencode-remote));

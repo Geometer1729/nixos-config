@@ -22,6 +22,7 @@ in
     resume-timers
     scripts
     secrets
+    slopfactory
     ssh
     storage-health
     stylix
