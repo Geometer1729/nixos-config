@@ -34,6 +34,15 @@ export default Plugin.define({
       })
     })
 
+    // OpenCode 2.4.1's permission prompt shows only the command, not the
+    // request's message, so the risk auto mode names goes in a toast. For a
+    // session that isn't open, the toast offers to open it.
+    const unsubscribeAsked = context.data.on("permission.asked", ({ data }) => {
+      const { message, sessionID } = data as { message?: string; sessionID: string }
+      if (!message) return
+      context.ui.toast.show({ title: "Approval needed", message, variant: "warning", duration: 30_000, sessionID })
+    })
+
     const Footer = (input: { sessionID?: string }) => {
       createEffect(() => {
         if (input.sessionID) load(input.sessionID)
@@ -56,6 +65,7 @@ export default Plugin.define({
     return () => {
       removeSlot()
       unsubscribe()
+      unsubscribeAsked()
     }
   },
 })
