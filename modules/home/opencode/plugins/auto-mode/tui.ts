@@ -7,7 +7,7 @@ import { AutoMode, type State } from "./rpc.ts"
 const report = (error: unknown) => console.error("OpenCode auto-mode footer:", error)
 
 // The prompt footer shows whether the session's permission asks go to the
-// auto-mode classifier ("auto") or to you ("manual"), and /auto toasts the change.
+// auto-mode classifier ("auto mode") or to you ("manual"), and /auto toasts the change.
 export default Plugin.define({
   id: "local.auto-mode.tui",
   setup(context) {
@@ -44,7 +44,8 @@ export default Plugin.define({
         return jsx("text", {
           fg: state.on ? theme.text.muted : theme.status?.warning ?? theme.text.base,
           wrapMode: "none",
-          children: state.on ? "auto" : state.why === "plan" ? "manual (plan)" : "manual",
+          // Not "auto": the TUI's own auto-accept setting shows that.
+          children: state.on ? "auto mode" : state.why === "plan" ? "manual (plan)" : "manual",
         })
       }
     }

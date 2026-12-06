@@ -262,6 +262,9 @@ in
         ++ lib.optional machine.hasGui "file://${plugins}/dictation";
         diffs.wrap = "word";
         session = {
+          # Not "autoaccept": the TUI would answer every permission request
+          # itself, including auto mode's explicit asks (plugins/auto-mode).
+          permissions = "prompt";
           markdown = "rendered";
           scrollbar = false;
           sidebar = "auto";
