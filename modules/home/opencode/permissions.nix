@@ -362,57 +362,96 @@ let
   ++ ghReadOnlyBashCommands
   ++ gcloudReadOnlyBashCommands;
 
+  # Shell commands that always come to you, with the reason the prompt shows.
+  # Everything else not allowed above is "auto". git push is judged by the
+  # auto-mode plugin (plugins/auto-mode/push.ts), which also catches `git -C`.
+  askBashCommands = {
+    "discards uncommitted work" = [ "git reset --hard*" "git clean -*f*" "git stash drop*" "git stash clear*" "git checkout -f*" ];
+    "deletes a branch or tag" = [ "git branch -d *" "git branch -D *" "git branch --delete*" "git tag -d *" "git tag --delete*" ];
+    "publishes on GitHub as you" = [
+      "gh pr create*"
+      "gh pr merge*"
+      "gh pr close*"
+      "gh pr reopen*"
+      "gh pr comment*"
+      "gh pr review*"
+      "gh pr edit*"
+      "gh issue create*"
+      "gh issue comment*"
+      "gh issue close*"
+      "gh issue edit*"
+      "gh release create*"
+      "gh release delete*"
+      "gh repo create*"
+      "gh repo delete*"
+      "gh repo edit*"
+    ];
+    "writes to Linear as you" = [ "linearis * create*" "linearis * update*" "linearis * delete*" "linearis * archive*" ];
+    "decrypts a secret" = [ "sops -d*" "sops --decrypt*" "sops exec-*" "* sops -d*" "* sops --decrypt*" ];
+  };
+
+  # Allowed above but sometimes risky: the classifier tells `cat` of a secret
+  # from a grep for its path, and gh api's GraphQL queries from its writes.
+  autoBashCommands = [
+    "*/run/secrets/*"
+    "*.ssh/id_*"
+    "gh api * -X *"
+    "gh api * --method *"
+    "gh api * -f *"
+    "gh api * -F *"
+    "gh api * --field *"
+    "gh api * --raw-field *"
+    "gh api * --input *"
+  ];
+
+  rule = action: effect: resource: { inherit action effect resource; };
+  ruleWithReason = action: effect: reason: resource: { inherit action effect resource reason; };
+  home = config.home.homeDirectory;
 in
-{
-  external_directory = {
-    "/nix/store/**" = "allow";
-    "/tmp/**" = "allow";
-    "${config.home.homeDirectory}/conf/**" = "allow";
-    "${config.home.homeDirectory}/Code/conf-update-*/**" = "allow";
-    "${config.home.homeDirectory}/Code/nixpkgs/**" = "allow";
-    "${config.home.homeDirectory}/Documents/vw/tasks/**" = "allow";
-  };
-  lsp = "allow";
-  speak = "allow";
-  # Slack MCP: reads are allowed by default; anything that publishes asks first.
-  # Drafts stay allowed — they are the review-first posting workflow.
-  "slack_slack_send_message" = "ask";
-  "slack_slack_schedule_message" = "ask";
-  "slack_slack_add_reaction" = "ask";
-  "slack_slack_create_conversation" = "ask";
-  "slack_slack_create_canvas" = "ask";
-  "slack_slack_update_canvas" = "ask";
-  read = {
-    "/nix/store/**" = "allow";
-    "/tmp/**" = "allow";
-  };
-  bash = builtins.listToAttrs (
-    [
-      {
-        name = "*";
-        value = "ask";
-      }
-    ]
-    ++ map
-      (command: {
-        name = command;
-        value = "allow";
-      })
-      allowedBashCommands
-    ++ [
-      {
-        # browse's per-relay files dir is shared by every agent; deleting it
-        # breaks every execute until the relay restarts.
-        name = "rm *opencode-browser-files-*";
-        value = "deny";
-      }
-    ]
-  );
-  edit = {
-    "*" = "ask";
-    "/nix/store/**" = "deny";
-    "/tmp/**" = "allow";
-    "${config.home.homeDirectory}/Code/conf-update-*/**" = "allow";
-    "${config.home.homeDirectory}/Documents/vw/tasks/**" = "allow";
-  };
-}
+# OpenCode's permission rules, in order: the last match wins. Besides allow,
+  # ask and deny, an effect may be "auto": OpenCode is handed "ask" and the
+  # auto-mode plugin answers it (allow, or ask with the risk) while the session's
+  # auto mode is on. The plugin gets this list as written; `reason` is shown in
+  # the prompt an explicit ask makes.
+map (rule "external_directory" "allow") [
+  "/nix/store/*"
+  "/tmp/*"
+  "${home}/conf/*"
+  "${home}/Code/conf-update-*"
+  "${home}/Code/nixpkgs/*"
+  "${home}/Documents/vw/tasks/*"
+]
+++ [
+  (rule "lsp" "allow" "*")
+  (rule "speak" "allow" "*")
+]
+# Slack MCP: reads are allowed by default; anything that publishes asks first.
+# Drafts stay allowed — they are the review-first posting workflow.
+++ map (action: ruleWithReason action "ask" "posts to Slack as you" "*") [
+  "slack_slack_send_message"
+  "slack_slack_schedule_message"
+  "slack_slack_add_reaction"
+  "slack_slack_create_conversation"
+  "slack_slack_create_canvas"
+  "slack_slack_update_canvas"
+]
+++ map (rule "read" "allow") [ "/nix/store/*" "/tmp/*" ]
+++ map (ruleWithReason "read" "ask" "reads a secret") [ "/run/secrets/*" "*/.ssh/id_*" ]
+++ [ (rule "shell" "auto" "*") ]
+++ map (rule "shell" "allow") allowedBashCommands
+++ map (rule "shell" "auto") autoBashCommands
+++ builtins.concatLists (builtins.attrValues (builtins.mapAttrs
+  (reason: map (ruleWithReason "shell" "ask" reason))
+  askBashCommands))
+++ [
+  # browse's per-relay files dir is shared by every agent; deleting it
+  # breaks every execute until the relay restarts.
+  (rule "shell" "deny" "rm *opencode-browser-files-*")
+  (rule "edit" "auto" "*")
+  (rule "edit" "deny" "/nix/store/*")
+]
+++ map (rule "edit" "allow") [
+  "/tmp/*"
+  "${home}/Code/conf-update-*"
+  "${home}/Documents/vw/tasks/*"
+]

@@ -109,6 +109,9 @@ let
   # Plugins call Hyprland, so wait for the session environment where there is one.
   serveTarget = if machine.hasGui then "graphical-session.target" else "default.target";
   lspServers = import ./lsp-servers.nix;
+  permissionRules = import ./permissions.nix { inherit config; };
+  # Every auto-mode decision, for opencode-auto-log.
+  autoModeLog = "${config.xdg.stateHome}/opencode/auto-mode.jsonl";
   # opencode-remote's zsh completion: the machines other than this one, and
   # slopfactory where this host has its WireGuard tunnel (modules/nixos/slopfactory.nix).
   remoteCompletion = pkgs.writeTextDir "share/zsh/site-functions/_opencode-remote"
@@ -162,6 +165,11 @@ in
       config.programs.tmux.package
       config.scripts.tmux.packages.tmux-session-name
     ] ++ lib.optional machine.hasGui config.programs.ghostty.package;
+  };
+  # opencode-auto-log: what auto mode decided, and how often you were asked.
+  scripts.opencode-auto-mode = {
+    directory = ./auto-mode;
+    runtimeEnv.AUTO_MODE_LOG = autoModeLog;
   };
   home.sessionVariables.OPENCODE_DISABLE_LSP_DOWNLOAD = "true";
   home.sessionVariables.OPENCODE_EXPERIMENTAL_LSP_TOOL = "true";
@@ -407,6 +415,20 @@ in
           options.git = lib.getExe config.programs.git.package;
           options.direnv = lib.getExe config.programs.direnv.package;
         }
+        # Answers the asks of "auto" permission rules (permissions.nix): edits in
+        # the session's directory and pushes of its branch outright, the rest by
+        # a fast classifier that allows or explains the risk. /auto toggles it per
+        # session; plan sessions stay manual. opencode-auto-log reads its log.
+        {
+          package = "file://${plugins}/auto-mode";
+          options = {
+            rules = permissionRules;
+            model = "openai/gpt-6-luna-fast";
+            git = lib.getExe config.programs.git.package;
+            log = autoModeLog;
+            manualAgents = [ "plan" ];
+          };
+        }
       ] ++ lib.optionals machine.hasGui [{
         package = "file://${plugins}/notifications";
         options.command = "${notify}/bin/opencode-notify";
@@ -450,7 +472,10 @@ in
             [ "low" "medium" "high" "xhigh" "max" ];
         };
       };
-      permission = import ./permissions.nix { inherit config; };
+      # OpenCode knows no "auto": it asks, and the auto-mode plugin answers.
+      permissions = map
+        (rule: removeAttrs rule [ "reason" ] // lib.optionalAttrs (rule.effect == "auto") { effect = "ask"; })
+        permissionRules;
     };
   };
 }
