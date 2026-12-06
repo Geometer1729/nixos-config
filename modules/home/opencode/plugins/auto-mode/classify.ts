@@ -7,6 +7,8 @@ export interface Request {
   readonly resources: readonly string[]
   /** Every resource of the call, for context (a compound command's other parts). */
   readonly all: readonly string[]
+  /** Parts of the call already approved by rules or the push check: not the model's to judge. */
+  readonly approved?: readonly string[]
   readonly directory: string
   readonly branch?: string
   readonly agent?: string
@@ -75,6 +77,9 @@ export const prompt = (request: Request) => {
     `Permission: ${request.action}`,
     ...(request.all.length > request.resources.length
       ? [`Whole call:\n${request.all.map((resource) => `  ${clip(resource, 1000)}`).join("\n")}`]
+      : []),
+    ...(request.approved && request.approved.length > 0
+      ? [`Already approved (don't judge or mention these):\n${request.approved.map((resource) => `  ${clip(resource, 300)}`).join("\n")}`]
       : []),
     `Needs a decision:\n${request.resources.map((resource) => `  ${clip(resource, 2000)}`).join("\n")}`,
     ...(request.detail ? [`Detail:\n${clip(request.detail, 3000)}`] : []),

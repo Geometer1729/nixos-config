@@ -226,6 +226,7 @@ export default Plugin.define({
           action: event.action,
           resources: pending,
           all: event.resources,
+          approved: event.resources.filter((resource) => !pending.includes(resource)),
           directory,
           ...(branch ? { branch } : {}),
           ...(event.agent ? { agent: event.agent } : {}),
