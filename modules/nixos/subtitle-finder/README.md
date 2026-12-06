@@ -36,6 +36,25 @@ Homebrew settings:
 - System updates blocked. Review firmware/root compatibility before deliberately
   updating, including the tradeoff of delaying LG security fixes.
 
+## Tailscale
+
+The TV is on the tailnet as `tv` (`ssh root@tv`; its host key is pinned in
+`modules/nixos/ssh.nix`). Installed by hand on 2026-12-05, following
+mariotaku's webosbrew install script but with the current release:
+
+- Official static `tailscale_<version>_arm` build (userspace is 32-bit) in
+  `/media/developer/bin`, which root's `~/.profile` adds to `PATH`.
+- State in `/var/lib/tailscale`; both locations are persistent ext4.
+- `/var/lib/webosbrew/init.d/70-tailscaled` starts `tailscaled` at boot, logging
+  to `/tmp/tailscaled.log`.
+- Prefs: `--hostname=tv --accept-dns=false` (DNS stays webOS's) and
+  `--netfilter-mode=off`, since the kernel has no `ip_tables` module.
+
+Nothing updates it. To update, stop `tailscaled`, extract a newer `_arm`
+tarball from `https://pkgs.tailscale.com/stable/` over the two binaries, and run
+the init script again. It runs Tailscale on the TUN device, so traffic from the
+TV to the tailnet works too.
+
 **Do not install LG's Developer Mode app on the rooted TV.** It was removed by
 the root installer. There is no developer-session renewal timer; the old
 `devmodeToken` and `lg-devmode-key` credentials are not used by this module.
