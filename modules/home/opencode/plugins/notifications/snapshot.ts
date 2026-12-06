@@ -11,7 +11,8 @@ export type Session = Pick<SessionInfo, "id" | "parentID" | "projectID" | "title
 export interface Snapshot {
   sessions: readonly Session[]
   active: Readonly<Record<string, unknown>>
-  permissions: readonly { sessionID: string; id?: string }[]
+  /** `message` is auto mode's reason for asking (plugins/auto-mode), when it gave one. */
+  permissions: readonly { sessionID: string; id?: string; message?: string | null }[]
   forms: readonly { sessionID: string; id?: string }[]
   handoffs: readonly Handoff[]
 }
@@ -130,7 +131,7 @@ export function notification(
   quietAgents: ReadonlySet<string> = new Set(),
 ): Notification {
   const sessions = new Map(state.sessions.map((session) => [session.id, session]))
-  const waiting = new Map<string, { session: Session; kind: Kind; reasons: Set<string>; handoff?: Handoff }>()
+  const waiting = new Map<string, { session: Session; kind: Kind; reasons: Set<string>; handoff?: Handoff; detail?: string }>()
   const root = (id: string): Session | undefined => {
     let session = sessions.get(id)
     const visited = new Set<string>()
@@ -142,13 +143,21 @@ export function notification(
     }
     return session
   }
-  const add = (session: Session | undefined, kind: Kind, reason: string, handoff?: Handoff) => {
+  const add = (session: Session | undefined, kind: Kind, reason: string, handoff?: Handoff, detail?: string) => {
     if (!session || !attached.has(session.id) || session.time.archived !== undefined) return
     const previous = waiting.get(session.id)
     const reasons = previous?.reasons ?? new Set<string>()
     reasons.add(reason)
     if (!previous || statuses[kind].order < statuses[previous.kind].order) {
-      waiting.set(session.id, { session, kind, reasons, ...(handoff === undefined ? {} : { handoff }) })
+      waiting.set(session.id, {
+        session,
+        kind,
+        reasons,
+        ...(handoff === undefined ? {} : { handoff }),
+        ...(detail ? { detail } : {}),
+      })
+    } else if (previous.kind === kind && detail && !previous.detail) {
+      previous.detail = detail
     }
   }
 
@@ -166,12 +175,14 @@ export function notification(
   for (const handoff of handoffs) {
     add(root(handoff.sessionID), "browser", `handoff:${handoff.tab}:${handoff.startedAt}`, handoff)
   }
-  for (const permission of state.permissions) add(root(permission.sessionID), "permission", `permission:${permission.id}`)
+  for (const permission of state.permissions) {
+    add(root(permission.sessionID), "permission", `permission:${permission.id}`, undefined, permission.message ?? undefined)
+  }
 
-  const rows = [...waiting.values()].map(({ session, kind, reasons, handoff }) => {
+  const rows = [...waiting.values()].map(({ session, kind, reasons, handoff, detail }) => {
     const project = text(basename(session.location.directory) || session.location.directory)
     const title = text(session.title ?? session.id)
-    return { id: session.id, kind, reasons: [...reasons].sort(), label: `${project} · ${title}`, handoff }
+    return { id: session.id, kind, reasons: [...reasons].sort(), label: `${project} · ${title}`, handoff, detail }
   }).sort((a, b) => statuses[a.kind].order - statuses[b.kind].order || a.label.localeCompare(b.label) || a.id.localeCompare(b.id))
   const labels = new Map<string, number>()
   for (const row of rows) labels.set(row.label, (labels.get(row.label) ?? 0) + 1)
@@ -186,7 +197,8 @@ export function notification(
       const suffix = labels.get(row.label)! > 1 ? ` (${row.id.slice(-6)})` : ""
       const workspace = workspaces.get(row.id)
       const prefix = workspace ? `ws ${text(workspace)} · ` : ""
-      const detail = row.handoff === undefined ? "" : `: ${truncate(text(row.handoff.message))}`
+      const said = row.handoff?.message ?? row.detail
+      const detail = said === undefined ? "" : `: ${truncate(text(said))}`
       return `${status.icon} ${escape(prefix + row.label + suffix)} — ${escape(status.label + detail)}`
     }).join("\n"),
   }

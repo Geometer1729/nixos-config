@@ -40,6 +40,18 @@ test("a viewed response disappears, but viewing does not dismiss a pending reque
   assert.match(notification(state([{ ...viewed, time: { ...viewed.time, idle: 20 } }])).body, /— ready/)
 })
 
+test("an approval shows auto mode's reason for asking, from a child too", () => {
+  const parent = session("ses_parent", { time: { created: 1, updated: 2 } })
+  const child = session("ses_child", { parentID: parent.id })
+  assert.match(notification(state([parent, child], {
+    permissions: [{ sessionID: child.id, id: "per_1", message: "deletes a branch & tag" }],
+  })).body, /ses_parent — approval needed: deletes a branch &amp; tag$/)
+  assert.match(notification(state([parent], {
+    permissions: [{ sessionID: parent.id, id: "per_1", message: null }, { sessionID: parent.id, id: "per_2", message: "posts to Slack as you" }],
+  })).body, /— approval needed: posts to Slack as you$/, "the first request with a reason")
+  assert.match(notification(state([parent], { permissions: [{ sessionID: parent.id, id: "per_1" }] })).body, /— approval needed$/)
+})
+
 test("quiet agents' replies are not news, but their requests are", () => {
   const voice = session("ses_voice", { agent: "voice" })
   const attached = new Set([voice.id])
