@@ -31,7 +31,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    users.users.${config.mainUser}.extraGroups = [ "wpa_supplicant" ];
+    # captive-browser's DNS lookup (`dhcpcd -U`) needs dhcpcd's read group
+    # since dhcpcd 10.5 (NixOS 26.11) closed its control socket to others.
+    users.users.${config.mainUser}.extraGroups = [ "wpa_supplicant" ]
+      ++ lib.optional (config.networking.dhcpcd.readGroup != null) config.networking.dhcpcd.readGroup;
     users.users.yixin.extraGroups = [ "wpa_supplicant" ];
     networking.wireless = {
       enable = true;

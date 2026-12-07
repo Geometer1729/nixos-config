@@ -1,0 +1,26 @@
+{
+  "depends": [
+    {
+      "method": "fetchzip",
+      "rev": "a0f1df6a6512340df9ababe59f55140c94a2200f",
+      "sha256": "18clc7v14cyw12kfcv70nbsahyf5a64v4ryjc3sjzlhwiz54yah9",
+      "url": "https://github.com/nitely/nim-regex/archive/a0f1df6a6512340df9ababe59f55140c94a2200f.tar.gz",
+      "ref": "v0.27.0",
+      "packages": [
+        "regex"
+      ],
+      "srcDir": "src"
+    },
+    {
+      "method": "fetchzip",
+      "rev": "b70aac15a3fdc7647997bd6cd10bccd8b2c00e54",
+      "sha256": "00z5z1m14gw266ld7yy3gvnm08d1kgij66cg4h76yllkc1k1xk0s",
+      "url": "https://github.com/nitely/nim-unicodedb/archive/b70aac15a3fdc7647997bd6cd10bccd8b2c00e54.tar.gz",
+      "ref": "v0.14.1",
+      "packages": [
+        "unicodedb"
+      ],
+      "srcDir": "src"
+    }
+  ]
+}

@@ -52,10 +52,8 @@ in
       };
 
       # journald fsyncs every 5 s rather than every 60 s (boot.nix), so a hard
-      # reset loses less of the userspace log. Later assignments win.
-      services.journald.extraConfig = lib.mkAfter ''
-        SyncIntervalSec=5s
-      '';
+      # reset loses less of the userspace log; boot.nix's value is a mkDefault.
+      services.journald.settings.Journal.SyncIntervalSec = "5s";
 
       systemd.services.netconsole = {
         description = "Send kernel messages to ${cfg.receiverAddress} (netconsole)";

@@ -24,7 +24,7 @@
     presenterm
 
     # Documents
-    libreoffice-fresh
+    libreoffice
   ];
 
   xdg.mimeApps = {
@@ -37,7 +37,7 @@
   # Rofi configuration
   programs.rofi = {
     enable = true;
-    terminal = "ghostty"; # not working
+    settings.terminal = "ghostty";
   };
 
   xdg.configFile."kwalletrc" = {

@@ -1,9 +1,16 @@
 { pkgs, ... }:
 let
   ranger-patched = pkgs.ranger.overrideAttrs (old: {
-    # Kitty graphics through tmux, with a file probe compatible with Ghostty.
-    # Omitting the optional S avoids Ghostty 1.3.1's exact-size read failure.
-    patches = (old.patches or [ ]) ++ [ ./ranger-tmux-kitty.patch ];
+    # Upstream ranger has kitty graphics through tmux since 2026-09 (the patch
+    # this replaced). Its file probe still sends the optional S (size), which
+    # Ghostty 1.3.1 fails to read exactly; omitting it keeps the probe working.
+    # --replace-fail breaks the build once upstream changes the probe: then
+    # check whether Ghostty previews still need this.
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace ranger/ext/img_display.py \
+        --replace-fail "{'a': 'q', 'i': 1, 'f': 24, 't': 'f', 's': 1, 'v': 1, 'S': 3}" \
+                       "{'a': 'q', 'i': 1, 'f': 24, 't': 'f', 's': 1, 'v': 1}"
+    '';
   });
 in
 {

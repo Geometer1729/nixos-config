@@ -71,7 +71,6 @@ let
     };
   };
   # browse lets agents drive Brave through its extension; the relay starts on demand.
-  browseStable = npmVersion inputs.browse-npm-latest;
   browse = pkgs.stdenv.mkDerivation {
     pname = "browse";
     version = npmVersion inputs.browse-npm;
@@ -134,11 +133,6 @@ in
   # The speech plugin's server voices its messages with speak-synthesize and speak-play.
   imports = [ ../speech ];
 
-  # browse-npm tracks the dev channel until a stable release lists waiting handoffs in `browse tabs`
-  # and has `browse show` (anomalyco/browse#379, #431, both merged after 0.1.5).
-  warnings = lib.optional (!lib.versionOlder browseStable "0.1.6")
-    "browse ${browseStable} lists waiting handoffs: mark browse-npm in flake.nix `# npm: latest`, run flake-repin and remove browse-npm-latest";
-
   # Plugin typecheck/tests, then load the real plugins under the deployed config.
   home.checks = [
     pluginBuild.check
@@ -179,6 +173,9 @@ in
     package = opencode;
   };
   stylix.targets.opencode.enable = true;
+  # Stylix's target also sets tui.theme, which OpenCode 2 ignores (home-manager
+  # warns); cli.json below selects the stylix theme instead.
+  programs.opencode.tui = lib.mkForce { };
 
   keyHelp.opencode = {
     match.process = "(^|/)opencode( |$)";
@@ -454,7 +451,9 @@ in
           options.synthesize = lib.getExe config.scripts.speech.packages.speak-synthesize;
           options.play = lib.getExe config.scripts.speech.packages.speak-play;
         }];
-      provider = {
+      # V2 model format (variants list, modelID, capabilities). Since 2.4.5 it
+      # belongs under `providers`; the deprecated V1 `provider` skips it.
+      providers = {
         openai.models."gpt-6-astra" = {
           modelID = "gpt-6-astra";
           name = "GPT-6 Astra";

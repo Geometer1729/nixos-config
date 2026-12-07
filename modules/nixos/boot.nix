@@ -64,10 +64,10 @@ in
   };
 
   # Additional boot speed optimizations
-  services.journald.extraConfig = ''
+  services.journald.settings.Journal = {
     # Reduce journal flush time
-    SyncIntervalSec=60
-    RateLimitBurst=10000
-  '';
+    SyncIntervalSec = lib.mkDefault "60";
+    RateLimitBurst = 10000;
+  };
 
 }

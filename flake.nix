@@ -3,11 +3,11 @@
 
   inputs = {
     # Principle inputs (updated by `nix run .#update`)
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
     nix-darwin.url = "github:LnL7/nix-darwin";
     nix-darwin.inputs.nixpkgs.follows = "nixpkgs";
-    home-manager.url = "github:nix-community/home-manager/release-26.05";
+    home-manager.url = "github:nix-community/home-manager/release-26.11";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
     flake-parts.url = "github:hercules-ci/flake-parts";
     nixos-unified.url = "github:srid/nixos-unified";
@@ -15,7 +15,7 @@
     # Nix modules and package sets
     nix-index-database.url = "github:nix-community/nix-index-database";
     nix-index-database.inputs.nixpkgs.follows = "nixpkgs";
-    nixvim.url = "github:nix-community/nixvim/nixos-26.05";
+    nixvim.url = "github:nix-community/nixvim/nixos-26.11";
     nixvim.inputs.nixpkgs.follows = "nixpkgs";
     nixvim.inputs.flake-parts.follows = "flake-parts";
     disko.url = "github:nix-community/disko";
@@ -23,7 +23,7 @@
     impermanence.url = "github:nix-community/impermanence";
     impermanence.inputs.nixpkgs.follows = "nixpkgs";
     impermanence.inputs.home-manager.follows = "home-manager";
-    stylix.url = "github:danth/stylix/release-26.05";
+    stylix.url = "github:danth/stylix/release-26.11";
     stylix.inputs.nixpkgs.follows = "nixpkgs";
     stylix.inputs.flake-parts.follows = "flake-parts";
     stylix.inputs.nur.follows = "nur";
@@ -62,15 +62,10 @@
     # npm packages, pinned to exact (immutable) tarballs: a lock of a dist-tag URL breaks once the tag
     # moves and the locked copy isn't in the store. `# npm: <tag>` names the tag `flake-repin`
     # (run by `just update` and `flake-update`) moves each pin to.
-    opencode-npm.url = "tarball+https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.4.1.tgz"; # npm: latest
+    opencode-npm.url = "tarball+https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.4.5.tgz"; # npm: latest
     opencode-npm.flake = false;
-    # The dev channel: the notifications plugin reads waiting handoffs from `browse tabs` and raises them
-    # with `browse show`, which stable 0.1.5 lacks (anomalyco/browse#379, #431). modules/home/opencode
-    # warns once latest has them.
-    browse-npm.url = "tarball+https://registry.npmjs.org/@opencode/browse-linux-x64/-/browse-linux-x64-0.1.6-dev.307.tgz"; # npm: dev
+    browse-npm.url = "tarball+https://registry.npmjs.org/@opencode/browse-linux-x64/-/browse-linux-x64-0.3.1.tgz"; # npm: latest
     browse-npm.flake = false;
-    browse-npm-latest.url = "tarball+https://registry.npmjs.org/@opencode/browse-linux-x64/-/browse-linux-x64-0.1.5.tgz"; # npm: latest
-    browse-npm-latest.flake = false;
     opencode-mobile-notifications-npm.url = "tarball+https://registry.npmjs.org/opencode-mobile-notifications/-/opencode-mobile-notifications-0.1.2.tgz"; # npm: latest
     opencode-mobile-notifications-npm.flake = false;
     opencode-vim-plugin-npm.url = "tarball+https://registry.npmjs.org/@leohenon/opencode-vim-plugin/-/opencode-vim-plugin-0.2.0.tgz"; # npm: latest
@@ -91,12 +86,17 @@
     linearis-npm.url = "file+https://registry.npmjs.org/linearis/2026.9.0-next.3";
     linearis-npm.flake = false;
 
+    # taskopen master: 2.0.3 needs pcre v1, which nixpkgs 26.11 removed (see overlays/taskopen).
+    taskopen.url = "git+https://codeberg.org/jschlatow/taskopen";
+    taskopen.flake = false;
+
     # PrismLauncher nightly for new auth system
     prismlauncher.url = "github:PrismLauncher/PrismLauncher/develop";
     prismlauncher.inputs.nixpkgs.follows = "nixpkgs";
 
     # XLibre - X11 fork replacing Xorg
     xlibre-overlay.url = "git+https://codeberg.org/takagemacoed/xlibre-overlay?ref=dev-for-26.05";
+    # dev-for-26.05 is the maintained branch; dev-26.11 (Aug 2026) lags it.
     #the follow breaks everything
     #xlibre-overlay.inputs.nixpkgs.follows = "nixpkgs";
     xlibre-overlay.inputs.flake-parts.follows = "flake-parts";

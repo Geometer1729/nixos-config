@@ -74,7 +74,6 @@ in
 
     environment.systemPackages = [ pkgs.smartmontools ] ++ lib.optional config.machine.hasGui notify;
     systemd.services.smartd.serviceConfig.StateDirectory = "smartmontools";
-    systemd.services.btrfs-scrub--.serviceConfig.StateDirectory = "btrfs";
 
     environment.persistence."/persist/system" = {
       directories = [

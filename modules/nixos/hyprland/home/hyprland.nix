@@ -214,7 +214,9 @@ in
           # Page fullscreen requests (YouTube f) only tell Brave it is fullscreen.
           { match.class = "brave-origin"; sync_fullscreen = false; }
 
-          { match.class = ".blueman-manager-wrapped"; float = true; size = "monitor_w*0.5 monitor_h*0.5"; center = true; }
+          # blueman 2.4.6 (NixOS 26.11) reports class blueman-manager; older
+          # wrapped builds reported .blueman-manager-wrapped.
+          { match.class = "\\.?blueman-manager(-wrapped)?"; float = true; size = "monitor_w*0.5 monitor_h*0.5"; center = true; }
           { match.title = "^Wi-Fi picker$"; float = true; size = "monitor_w*0.6 monitor_h*0.65"; center = true; }
           { match.title = "float"; float = true; }
           { match.class = "discord"; workspace = "21 silent"; }

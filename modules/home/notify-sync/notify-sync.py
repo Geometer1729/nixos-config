@@ -14,7 +14,6 @@ from dataclasses import dataclass
 
 from dbus_fast import Message, MessageFlag, MessageType, Variant
 from dbus_fast.aio import MessageBus
-from dbus_fast.errors import AuthError
 
 NOTIFICATIONS = "org.freedesktop.Notifications"
 NOTIFICATIONS_PATH = "/org/freedesktop/Notifications"
@@ -56,20 +55,6 @@ async def checked_call(bus, message):
     if reply.message_type is MessageType.ERROR:
         raise RuntimeError(f"{message.member}: {reply.error_name} {reply.body}")
     return reply
-
-
-class PeerBus(MessageBus):
-    # dbus-fast 4.0.4 loops forever on EOF here, and since sock_recv returns
-    # without yielding, that freezes the whole event loop. This is upstream's
-    # fix (in 5.x); drop the override once nixpkgs ships it.
-    async def _auth_readline(self):
-        buf = b""
-        while buf[-2:] != b"\r\n":
-            chunk = await self._loop.sock_recv(self._sock, 1024)
-            if not chunk:
-                raise AuthError("connection closed during authentication")
-            buf += chunk
-        return buf[:-2].decode()
 
 
 @dataclass
@@ -131,7 +116,7 @@ class Bridge:
         while True:
             bus = None
             try:
-                bus = PeerBus(bus_address=address)
+                bus = MessageBus(bus_address=address)
                 # The far end of a live tunnel may never answer the handshake.
                 await asyncio.wait_for(bus.connect(), CONNECT_TIMEOUT)
                 bus.add_message_handler(self.on_peer)
