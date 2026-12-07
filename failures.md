@@ -108,7 +108,7 @@ Rechecked 2026-11-24 with `health narvi` on `16xs6w4x…` (headless server); unc
 ## gimli (laptop, formerly torag)
 
 ### Build and activation
-- **Deployed 2026-12-07** (`deploy switch`, 26.11 `dd3cfca`, then the detached-activation follow-up), no failed units. The third deploy (root's SSH `Include` fix, see Remote builds) could not connect: gimli unreachable again. Not rebooted.
+- **Passed, 2026-12-07**: `deploy switch` to 26.11 (`dd3cfca`), final generation `saf3c0n4…`; rebooted onto Linux 6.18.66 between deploys; no failed system or user units.
 
 ### Network
 - **Wi-Fi beacon loss, newly recorded 2026-11-24, recurred 2026-12-07** (after a power outage: offline, then reachable, then `tailscale ping` timing out over a relay mid-health and mid-deploy): on `moria` at 5785 MHz, gimli dropped four times between 11:47 and 12:39 EST, each after `iwlwifi 0000:00:14.3: missed beacons exceeds threshold, but receiving data. Stay connected, Expect bugs.`, `CTRL-EVENT-BEACON-LOSS` and `CTRL-EVENT-DISCONNECTED … reason=4 locally_generated=1`; reconnects sometimes got `deauthenticated … while associating (Reason: 1=UNSPECIFIED)`. Tailscale had lost gimli from about 21:20 the evening before. Not the lock screen (drop times don't match) and not suspend (only two real suspends that day, both idle with no hold; keep-awake blocked a third). Cause unknown: AP/RF on channel 157, iwlwifi power save/firmware, or Bluetooth coexistence. Next: per-day history of the missed-beacon lines, the AP's channel, a `power_save off` test.
@@ -148,7 +148,7 @@ Rechecked 2026-11-13 with `nix develop W -c health gimli narvi`, system `7lcgzjh
 - Clean on 2026-11-13: `nix develop W -c health gimli narvi`, system `7lcgzjhj…` (nixpkgs ac588ef).
 
 ## Remote builds (`remote-builds-health`)
-- **2026-12-07, partial**: from durin. All narvi↔durin build and cache assertions pass (narvi's cache now harmonia; 26.11's nix-serve lacked the Nix Perl bindings). gimli failures: connectivity (Network), and **gimli could not build on durin: `Bad owner or permissions on /run/secrets/ssh-hosts`**. Root's Home Manager imports the ssh module, so root's (the nix-daemon's) `~/.ssh/config` Included bbrian's secret file, which ssh rejects; introduced by `0eac3e3`. Fixed in `modules/home/ssh` (Include only for the secret's owner), active on durin and narvi; gimli not yet deployed, unverified. Full 16/16 last passed 2026-11-13.
+- **Passed 16/16, 2026-12-07** (`health gimli` from durin after the last gimli deploy): all builds and signed cache transfers between durin, narvi (cache now harmonia) and gimli. The run before it caught gimli → durin builds failing with `Bad owner or permissions on /run/secrets/ssh-hosts` (root's ssh config Included bbrian's secret; from `0eac3e3`); fixed in `modules/home/ssh`.
 
 ## Update tooling
 
