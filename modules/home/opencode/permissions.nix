@@ -387,14 +387,18 @@ let
       "gh repo edit*"
     ];
     "writes to Linear as you" = [ "linearis * create*" "linearis * update*" "linearis * delete*" "linearis * archive*" ];
-    "decrypts a secret" = [ "sops -d*" "sops --decrypt*" "sops exec-*" "* sops -d*" "* sops --decrypt*" ];
   };
 
   # Allowed above but sometimes risky: the classifier tells `cat` of a secret
-  # from a grep for its path, and gh api's GraphQL queries from its writes.
+  # from a grep for its path or a use that never prints it, and gh api's
+  # GraphQL queries from its writes. A secret only asks when its value would
+  # reach what the agent reads (the read tool's rules below always ask).
   autoBashCommands = [
     "*/run/secrets/*"
     "*.ssh/id_*"
+    "*sops -d*"
+    "*sops --decrypt*"
+    "*sops exec-*"
     "gh api * -X *"
     "gh api * --method *"
     "gh api * -f *"

@@ -136,6 +136,20 @@ export default Plugin.define({
         .map((message) => message.text!)
     }
 
+    // The shell command as the agent wrote it, from the tool call asking: the
+    // permission check only carries its split-up simple commands.
+    const commandOf = async (sessionID: string, source: { messageID: string; id: string } | undefined) => {
+      if (!source) return undefined
+      const messages = await ctx.session.context({ sessionID }) as unknown as readonly {
+        id: string
+        content?: readonly { type: string; id?: string; state?: { input?: { command?: unknown } } }[]
+      }[]
+      const part = messages.find((message) => message.id === source.messageID)?.content
+        ?.find((each) => each.type === "tool" && each.id === source.id)
+      const command = part?.state?.input?.command
+      return typeof command === "string" ? command : undefined
+    }
+
     const classify = async (request: Request): Promise<Decision | string> => {
       let failure = "no reply"
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -222,7 +236,11 @@ export default Plugin.define({
         }
 
         const patch = event.metadata?.files
+        const command = event.action === "shell"
+          ? await commandOf(event.sessionID, event.source as { messageID: string; id: string } | undefined).catch(() => undefined)
+          : undefined
         const decision = await classify({
+          ...(command ? { command } : {}),
           action: event.action,
           resources: pending,
           all: event.resources,
@@ -244,7 +262,10 @@ export default Plugin.define({
         } else {
           event.message = decision.reason
         }
-        return decided("classifier", decision.effect === "allow" && decision.reason ? { note: decision.reason } : {})
+        return decided("classifier", {
+          ...(decision.effect === "allow" && decision.reason ? { note: decision.reason } : {}),
+          ...(event.action === "shell" ? { written: command !== undefined } : {}),
+        })
       } catch (error) {
         report(error)
         return decided("error", { error: error instanceof Error ? error.message : String(error) })

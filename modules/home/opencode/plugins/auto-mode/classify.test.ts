@@ -22,6 +22,7 @@ test("the prompt carries the action and the user's words", () => {
     resources: ["rm -rf build"],
     all: ["cd /work", "rm -rf build"],
     approved: ["cd /work"],
+    command: "cd /work && rm -rf build",
     directory: "/work",
     branch: "feature",
     intent: ["clean the build and rerun"],
@@ -31,5 +32,6 @@ test("the prompt carries the action and the user's words", () => {
   assert.match(text, /Whole call:\n {2}cd \/work\n {2}rm -rf build/)
   assert.match(text, /Already approved \(don't judge or mention these\):\n {2}cd \/work/)
   assert.match(text, /Checked-out git branch: feature/)
+  assert.match(text, /Command as written:\ncd \/work && rm -rf build\n/, "pipes and $(…) survive")
   assert.match(text, /<message 1>\nclean the build and rerun\n<\/message 1>/)
 })
