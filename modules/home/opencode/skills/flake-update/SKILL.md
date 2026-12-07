@@ -225,11 +225,9 @@ during activation (it still sets the boot profile), so read its output for
 `the following units failed` rather than relying on the exit status. Confirm
 that Narvi activated the expected update-worktree system, then reboot it and
 verify the running kernel and that `systemctl --failed` reports no failed units.
-Activation never restarts `tailscaled` (see `modules/nixos/tailscale.nix`), so
-deploys over Tailscale survive. If the update changed `tailscaled`, start the new
-daemon on the hosts that were not rebooted: `sudo systemctl restart --no-block
-tailscaled` on durin and `ssh gimli sudo systemctl restart --no-block tailscaled`
-(the SSH session drops; the queued restart still runs).
+Remote activation runs in a detached unit (nh's `systemd-run`, systemd >= 261),
+so it finishes even when restarting `tailscaled` drops the SSH session. If nh
+then reports that the bootloader step failed, run `just deploy boot HOST`.
 Then check the deployed hosts. `health HOST` copies the worktree's checks to
 each host and runs them against its activated system, then reruns
 `remote-builds-health` once:

@@ -1,10 +1,12 @@
 {
   nix.settings.secret-key-files = [ "/var/cache-priv-key.pem" ];
 
-  services.nix-serve = {
+  # Harmonia rather than nix-serve: 26.11's nix-serve builds without the Nix
+  # Perl bindings (`nix.libs.nix-perl-bindings or null`), so every request
+  # crashed its worker and clients hung. Same port (its default) and key.
+  services.harmonia.cache = {
     enable = true;
-    port = 5000;
-    secretKeyFile = "/var/cache-priv-key.pem";
+    signKeyPaths = [ "/var/cache-priv-key.pem" ];
   };
 
   networking.firewall.allowedTCPPorts = [ 5000 ];

@@ -1,4 +1,4 @@
-{ config, osConfig, pkgs, ... }:
+{ config, lib, osConfig, pkgs, ... }:
 let
   me = {
     User = "bbrian";
@@ -32,11 +32,19 @@ in
     enable = true;
     enableDefaultConfig = false;
     # Secret HostNames (modules/nixos/ssh.nix). Included first, so they win.
-    includes = [ osConfig.sops.secrets.ssh-hosts.path ];
+    # Only the owner may: ssh rejects an Include owned by someone else, which
+    # broke root's (the nix-daemon's) remote builds.
+    includes = lib.optional (config.home.username == osConfig.sops.secrets.ssh-hosts.owner)
+      osConfig.sops.secrets.ssh-hosts.path;
     settings = {
       # Set TERM for hosts that don't have ghostty terminfo
       "*" = {
         SetEnv = { TERM = "xterm-256color"; };
+        # Give up on a dead connection after ~30 s instead of hanging. A deploy
+        # that restarts tailscaled kills nh's reused (ControlMaster) connection;
+        # without this its next step waited forever on it.
+        ServerAliveInterval = 10;
+        ServerAliveCountMax = 3;
       };
       # Use Tailscale SSH for all .tail-scale.ts.net hosts
       "*.tail-scale.ts.net" = {

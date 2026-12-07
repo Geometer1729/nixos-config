@@ -30,7 +30,8 @@ nixpkgs 0dc498b). Evaluation and check builds passed on x86_64-linux; the follow
 ## durin (primary desktop, formerly am)
 
 ### Build and activation
-- **Passed, 2026-11-24**: `nh os build`, then `just switch` (detached unit, `finished switching`, exit 0 at 11:13 EST); active/default `idrpvf5h…` (nixpkgs 0dc498b), `running`, no failed system or user units. Not rebooted: the running kernel is still 6.18.62 (6.18.64 installed); the last reboot check passed 2026-11-13 (Linux 6.18.62, `b3mq46j…`).
+- **Passed, 2026-12-07**: `nh os build` and `just switch` to 26.11 (`dd3cfca`), last generation 730; power-outage reboot onto Linux 6.18.66, no failed system or user units.
+- **netconsole at activation/boot, newly recorded 2026-12-07**: `enp4s0 has no IPv4 address yet` when activation restarts dhcpcd alongside it (passed on its own retry), and `no MAC for 10.0.0.32 on enp4s0` after a boot while narvi, its receiver, is still down (both made `just switch` exit 4). Started fine once narvi was up. Consider ordering it after dhcpcd and retrying until the receiver answers.
 - **PrismLauncher build warnings**: Java source/target 7 and Applet APIs are obsolete, and CMake reports unused `CMAKE_EXPORT_NO_PACKAGE_REGISTRY`; both remain in the 2026-10-03 12.0-develop build. The Qt AutoUic duplicate-`verticalLayout` warning is resolved upstream (`c2ef89ec`) and absent from that build. Build/tests pass; track upstream compiler packaging rather than removing legacy support.
 - **PrismLauncher intermittent check timeout, newly recorded 2026-09-20**: `ResourceFolderModelTest::test_removeResource()` line 161 expires its 10-second timer during the initial fixture installation, causing checkPhase exit 8. The test and affected path are unchanged; upstream PR #5912 documents prior timing failures. The same derivation passed all 22 tests on retry, and the 2026-10-03 build passed 23/23 on its first attempt; the intermittent condition was not re-exercised. Exact delay cause is unknown; retain a disposable build tree for isolated/full-class reproduction before proposing a fix. No tests were disabled.
 - **Initrd alternate-library warnings, newly recorded 2026-09-20**: `Couldn't satisfy dependency libcrypt.so.1` / `.so.1.1`, unchanged with systemd 260.5 (2026-10-17). The initrd builder checks each dlopen SONAME alternative separately. The actual old am and all three new host initrds contain byte-identical `libcrypt.so.2`; no missing password-hashing implementation was found. No workaround needed; follow upstream warning handling. Balrog's 6.18.54 initrd also passed its 2026-10-03 reboot check below.
@@ -50,7 +51,7 @@ nixpkgs 0dc498b). Evaluation and check builds passed on x86_64-linux; the follow
 - **Hypridle ScreenSaver cookie accounting, newly recorded 2026-09-23**: `No cookie in uninhibit` / `BUG THIS: inhibit locks < 0: -1` appeared after the idle-daemon restart. The same warnings occur on September 20 and 22, before the workload observer. Subsequent Brave Video Wake Lock acquire/release messages return the count to 1/0. Inspect Hypridle's cookie handling across client/daemon restarts; locking behavior during an unmatched release remains unverified.
 
 ### `health`
-Checked 2026-11-24 at 11:16 EST with `nix develop W -c health` on `idrpvf5h…` (nixpkgs 0dc498b, after `just switch`): no failed system or user units, root 72% used / 251 GiB available, and the `kvm_amd`, keep-awake, D-Bus duplicate-name and `plasma-apply-lookandfeel` messages below. Exit 1 only because gimli was offline: `syncthing-health` reported peer `3MB5CXC` (gimli) disconnected and `remote-builds-health` failed its six gimli assertions (see Remote builds).
+Checked 2026-12-07 at 16:40 EST with `nix develop W -c health` on 26.11 (`dd3cfca`): no failed system or user units; exit 1 only from `remote-builds-health` (gimli, see Remote builds).
 
 - **obexd**: `stat(/home/bbrian/phonebook/): No such file or directory` — bluetooth phonebook directory doesn't exist, cosmetic
 - **kvm_amd**: `SVM not supported by CPU <n>` — hardware doesn't support nested virtualization. When activation restarts `systemd-modules-load`, the same cause also logs `Failed to insert module 'kvm_amd': Operation not supported` (2026-10-03).
@@ -65,7 +66,7 @@ Checked 2026-11-24 at 11:16 EST with `nix develop W -c health` on `idrpvf5h…` 
 Rechecked 2026-11-24 on system `idrpvf5h…` (nixpkgs 0dc498b); the following existing warnings remain.
 
 - **WARNING**: render-markdown LaTeX helpers `utftex` and `latex2text` are absent
-- **WARNING**: Neovim 0.12.6 is available while the configured nixpkgs package is 0.12.4
+- **WARNING**: Neovim 0.12.7 is available while the configured nixpkgs package is 0.12.6
 - **WARNING**: `yaml.docker-compose`, `yaml.gitlab`, and `yaml.helm-values` unknown filetypes — upstream LSP config advertises filetypes not known to this Neovim runtime
 - **WARNING**: `biber is not executable!` — LaTeX bibliography tool, not installed globally (vimtex plugin check)
 
@@ -75,7 +76,7 @@ Rechecked 2026-11-24 on system `idrpvf5h…` (nixpkgs 0dc498b); the following ex
 ## narvi (server, formerly balrog)
 
 ### Build and activation
-- **Passed, 2026-11-24**: `just deploy switch narvi` activated `16xs6w4x…` (nixpkgs 0dc498b), apart from the Foundry race below.
+- **Passed, 2026-12-07**: `just deploy switch narvi` to 26.11 (`dd3cfca`), three times, all clean; the Foundry race below did not recur (Podman 6).
 - **Foundry startup-health race, moved from am**: Podman's transient `<container-id>-<suffix>.service` runs `healthcheck run` immediately after starting Foundry, returns 1 while health is `starting`, and can make NixOS activation exit 4. Reproduced during Balrog's September 26 activation and reboot, the 2026-10-03 completion switch, and the 2026-10-17 reboot (Podman 5.8.8; `degraded` until it cleared within about a minute). It did not appear at the 2026-11-13 reboot (Podman 5.8.9), but recurred on 2026-11-24 in both the `deploy switch` and the reboot (Podman 5.8.9); it cleared by itself within minutes. `deploy` (nh `--continue-on-activation-failure`, since 2026-12-02) still sets the boot profile when this happens, prints the failed unit and exits 0. Later timer probes cleared the failed state without a reset. Upstream tracks the same failure for all transient units as [nixpkgs #558533](https://github.com/NixOS/nixpkgs/issues/558533). Follow up on startup/readiness handling, or on that fix, rather than disabling the health check.
 
 ### FoundryVTT runtime
@@ -90,13 +91,13 @@ Checked 2026-11-24 at 12:22 EST with `nix develop W -c health narvi` on `16xs6w4
 ### `vim-health`
 Rechecked 2026-11-24 with `health narvi` on `16xs6w4x…` (headless server); unchanged.
 
-- **WARNING**: `utftex`/`latex2text` absent, Neovim 0.12.6 available, `yaml.*` unknown filetypes, `biber is not executable!`, and `No clipboard tool found`: same as gimli
+- **WARNING**: `utftex`/`latex2text` absent, Neovim 0.12.7 available, `yaml.*` unknown filetypes, `biber is not executable!`, and `No clipboard tool found`: same as gimli
 
 ### `gnome-health`
 - Clean on 2026-11-24: `health narvi`, system `16xs6w4x…`.
 
 ### Post-deployment boot checks
-- **Update reboot passed, 2026-11-24 at 11:29 EST**: `ssh narvi sudo -n systemctl reboot`; boot ID `25af1d6d…` → `acf8b438…`, Linux 6.18.64, booted/active/default `16xs6w4x…`; `degraded` only from the Foundry healthcheck transient, which had cleared by the 12:22 health run. nginx (1.30.7), Foundry, nix-serve, smartd, taskchampion-sync-server and tailscaled active.
+- **Update reboot passed, 2026-12-07**: Linux 6.18.66, current = booted 26.11 system, no failed units, foundryvtt healthy, nginx 200. Before that, the power outage left narvi down longer than durin.
 - **Foundry checks passed, 2026-09-26**: rebooted into expected active/booted/default `c42xf9x…`; original image/version 13.351.0, persistent data/image mounts, data-content checksum comparison, LAN HTTP, and no failed system or user units verified after the startup-health transient cleared.
 - **Storage checks passed, 2026-09-21 at 16:59 EDT**: `ssh balrog sudo -n systemctl reboot`; new boot ID, expected active/default `r7v1p7f…`, Linux 6.18.52, zero failed system units, persisted SMART state, unchanged scrub-result hash/timer timestamp, and active monitoring verified. Alert delivery to am also passed after reboot.
 - **Secrets/sync boot checks passed, 2026-09-21 at 20:52 EDT**: rebooted into expected active/booted/default `xhsxkk6…`, Linux 6.18.52. Both SOPS steps imported only the persisted user SSH key, expected secrets were readable, automatic Taskwarrior sync succeeded at 20:48 EDT without corrective activation, and system/user failed-unit lists were empty.
@@ -107,10 +108,10 @@ Rechecked 2026-11-24 with `health narvi` on `16xs6w4x…` (headless server); unc
 ## gimli (laptop, formerly torag)
 
 ### Build and activation
-- **Not updated by the 2026-11-24 update**: three `deploy switch gimli` copies broke or stalled on the Wi-Fi beacon loss below; nothing activated (still `684i2mv2…`, ac588ef, Linux 6.18.62). Left to gimli's own `rebuild` from master; unverified. Last verified: 2026-11-13, `deploy boot` and a reboot, booted/active/default `7lcgzjhj…`, zero failed units.
+- **Deployed 2026-12-07** (`deploy switch`, 26.11 `dd3cfca`, then the detached-activation follow-up), no failed units. The third deploy (root's SSH `Include` fix, see Remote builds) could not connect: gimli unreachable again. Not rebooted.
 
 ### Network
-- **Wi-Fi beacon loss, newly recorded 2026-11-24**: on `moria` at 5785 MHz, gimli dropped four times between 11:47 and 12:39 EST, each after `iwlwifi 0000:00:14.3: missed beacons exceeds threshold, but receiving data. Stay connected, Expect bugs.`, `CTRL-EVENT-BEACON-LOSS` and `CTRL-EVENT-DISCONNECTED … reason=4 locally_generated=1`; reconnects sometimes got `deauthenticated … while associating (Reason: 1=UNSPECIFIED)`. Tailscale had lost gimli from about 21:20 the evening before. Not the lock screen (drop times don't match) and not suspend (only two real suspends that day, both idle with no hold; keep-awake blocked a third). Cause unknown: AP/RF on channel 157, iwlwifi power save/firmware, or Bluetooth coexistence. Next: per-day history of the missed-beacon lines, the AP's channel, a `power_save off` test.
+- **Wi-Fi beacon loss, newly recorded 2026-11-24, recurred 2026-12-07** (after a power outage: offline, then reachable, then `tailscale ping` timing out over a relay mid-health and mid-deploy): on `moria` at 5785 MHz, gimli dropped four times between 11:47 and 12:39 EST, each after `iwlwifi 0000:00:14.3: missed beacons exceeds threshold, but receiving data. Stay connected, Expect bugs.`, `CTRL-EVENT-BEACON-LOSS` and `CTRL-EVENT-DISCONNECTED … reason=4 locally_generated=1`; reconnects sometimes got `deauthenticated … while associating (Reason: 1=UNSPECIFIED)`. Tailscale had lost gimli from about 21:20 the evening before. Not the lock screen (drop times don't match) and not suspend (only two real suspends that day, both idle with no hold; keep-awake blocked a third). Cause unknown: AP/RF on channel 157, iwlwifi power save/firmware, or Bluetooth coexistence. Next: per-day history of the missed-beacon lines, the AP's channel, a `power_save off` test.
 - **Wi-Fi throughput on 2.4 GHz, newly recorded 2026-10-03**: Torag joins `moria` on 2412 MHz / 20 MHz when the router doesn't offer 5 GHz under that SSID. In that state, LAN RTT is 13–510 ms (0.5–1.6 s under load) and SSH throughput ~2 MiB/s. On 5 GHz / 80 MHz it gets ~50 MiB/s. The 5 GHz BSS came and went during the evening; at 22:42 Torag was on 5220 MHz (816 Mbit/s PHY rate) and the deploy copy was fast. The `ssh-ng` substituter that made slow links unbearable was replaced by `http://am:5000?priority=50` (`7bbd75f`). Recheck the band if deploys slow down again.
 
 ### Post-deployment boot checks
@@ -138,7 +139,7 @@ Checked 2026-11-13 at 09:41 EST with `nix develop W -c health gimli narvi`, syst
 Rechecked 2026-11-13 with `nix develop W -c health gimli narvi`, system `7lcgzjhj…` (nixpkgs ac588ef). The existing warnings remain.
 
 - **WARNING**: render-markdown LaTeX helpers `utftex` and `latex2text` are absent
-- **WARNING**: Neovim 0.12.6 is available while the configured nixpkgs package is 0.12.4
+- **WARNING**: Neovim 0.12.7 is available while the configured nixpkgs package is 0.12.6
 - **WARNING**: `yaml.docker-compose`, `yaml.gitlab`, and `yaml.helm-values` unknown filetypes — upstream LSP config advertises filetypes not known to this Neovim runtime
 - **WARNING**: `No clipboard tool found` — observed in the SSH-launched headless check; GUI-session clipboard behavior was not exercised
 - **WARNING**: `biber is not executable!` — same as am
@@ -147,7 +148,7 @@ Rechecked 2026-11-13 with `nix develop W -c health gimli narvi`, system `7lcgzjh
 - Clean on 2026-11-13: `nix develop W -c health gimli narvi`, system `7lcgzjhj…` (nixpkgs ac588ef).
 
 ## Remote builds (`remote-builds-health`)
-- **2026-11-24, partial**: from durin with durin `idrpvf5h…` and narvi `16xs6w4x…` (gimli not updated). At 11:16 (`health`) 10/16, all six failures gimli (offline); at 12:22 (`health narvi`) 15/16, only `cannot connect to gimli` while gimli's build and cache assertions passed. Full 16/16 last passed 2026-11-13 at 09:42 EST.
+- **2026-12-07, partial**: from durin. All narvi↔durin build and cache assertions pass (narvi's cache now harmonia; 26.11's nix-serve lacked the Nix Perl bindings). gimli failures: connectivity (Network), and **gimli could not build on durin: `Bad owner or permissions on /run/secrets/ssh-hosts`**. Root's Home Manager imports the ssh module, so root's (the nix-daemon's) `~/.ssh/config` Included bbrian's secret file, which ssh rejects; introduced by `0eac3e3`. Fixed in `modules/home/ssh` (Include only for the secret's owner), active on durin and narvi; gimli not yet deployed, unverified. Full 16/16 last passed 2026-11-13.
 
 ## Update tooling
 
@@ -157,8 +158,9 @@ Newly recorded 2026-09-12 during the update; recovered coverage and raw evidence
 - **Suppressed package-extraction errors**: `nixpkgs-changelog` silently continued after the Linearis version assertion prevented Home Manager evaluation (231 rather than 408 package names). Recurred 2026-11-13: the `linearis` source moved to `2026.9.0-next.3` while `linearis-npm` was pinned to `next.1`, so `config-packages.txt` had 243 names and lacked Home Manager packages (lazygit, gh, syncthing, Signal, Element, Chrome, Claude Code); those commits were classified in the exhaustive unmatched batches instead. Fix individual evaluation error reporting and inventory coverage; the current extractor omits some profiles and option-injected dependencies. Each update has repaired the pin and reviewed the complete commit range independently.
 - **Regex package false positives**: `[26.05]` was passed unescaped to `grep`, producing an unrelated `jwx` match. Use literal package matching; this false positive was rejected by configuration/source review.
 - **Missing non-Git inputs**: `flake-changelog` compares only `.rev`, omitting changed `linearis-npm` registry metadata; recurred 2026-10-03, 2026-10-17 and 2026-11-13 for `opencode2-npm` (2.0.12 → 2.0.22 → 2.0.32; 2.2.4 → 2.3.0) and on 2026-11-13 for `browse-npm` (0.0.14 → 0.0.16), each time resolved manually. Recurred 2026-11-24 for `opencode2-npm` (2.3.0 → 2.4.1), `browse-npm` (dev tag 0.0.17-dev.184 → 0.1.6-dev.268, then pinned back), `browse-npm-latest` (→ 0.1.5) and `foundryvtt-image`, whose digest was unchanged (`41d51878…`): Docker Hub's `tag_last_pulled` moves its narHash on every update. Compare locked content for file inputs and report their non-Git identity.
-- **Activation killed with its calling session, newly recorded 2026-10-03**: nh 4.4.2 runs remote `switch-to-configuration` inside the SSH session, which goes over Tailscale, so a `tailscaled` restart killed the switch midway (Balrog 2026-10-03; dependency-only restarts seen 2026-10-17). `nixos-rebuild --target-host --sudo` is no better: its `systemd-run --pipe` unit exited 101 after the drop. Local `just switch` has used a detached unit since 2026-11-12. Mitigated 2026-11-13: `tailscaled` has `restartIfChanged = false`, and activation skipped it on durin, narvi and gimli on 2026-11-13 ("NOT restarting the following changed units: tailscaled.service", PID unchanged). A plain nh `deploy switch` across a `tailscaled` change has not been run yet. Other session drops can still kill a remote switch. Upstream fix: nh 4.5.0 and current nixos-rebuild-ng run activation in a detached unit, but both need systemd ≥ 261 (26.05 has 260.5). Revert the mitigation and close this entry once that lands, likely NixOS 26.11.
-- **Update artifacts lost on reboot, newly recorded 2026-10-03**: the flake-update skill writes evidence to `/tmp/flake-update/…`, which the ephemeral root wipes at reboot; the 2026-10-03 report's artifact paths no longer exist. Write artifacts somewhere persisted (or into the update worktree, uncommitted) before any reboot step. Still open on 2026-11-24: the skill still writes to `/tmp`. The 10-17, 11-13 and 11-24 artifacts were copied by hand to the persisted `/home/bbrian/Code/flake-update-artifacts/update-MM-DD-YY`.
+- **nh hangs on its dead SSH ControlMaster, newly recorded 2026-12-07**: with detached remote activation (systemd ≥ 261, `--no-systemd-run` dropped), a deploy that restarts tailscaled finishes activation on the host (narvi, gimli), but nh's next command (`ssh … systemd-run --version` for the bootloader step) waited forever on the dead mux connection; killing that ssh let nh set the profile and bootloader correctly. Mitigated by `ServerAliveInterval 10`/`ServerAliveCountMax 3` (`modules/home/ssh`); unverified, a direct reproduction closed the connection cleanly instead. Check the next deploy that changes tailscaled.
+- **Release-branch bump not analyzed, newly recorded 2026-12-07**: `nixpkgs-changelog` fails with `Old nixpkgs revision is not an ancestor of the new revision` on 26.05 → 26.11; reviewed from release notes instead. Task 62.
+- **Update artifacts lost on reboot, newly recorded 2026-10-03**: the flake-update skill writes evidence to `/tmp/flake-update/…`, which the ephemeral root wipes at reboot; the 2026-10-03 report's artifact paths no longer exist. Write artifacts somewhere persisted (or into the update worktree, uncommitted) before any reboot step. Still open on 2026-11-24: the skill still writes to `/tmp`. Recurred 2026-12-07: a power outage rebooted durin mid-update and the pre-reboot artifacts were lost. The 10-17, 11-13 and 11-24 artifacts were copied by hand to the persisted `/home/bbrian/Code/flake-update-artifacts/update-MM-DD-YY`.
 - **keep-awake over SSH, newly recorded 2026-10-03**: `ssh torag keep-awake toggle` fails with `XDG_RUNTIME_DIR: parameter null or not set` (line 131); it works after exporting `XDG_RUNTIME_DIR=/run/user/$(id -u)`. The earlier `keep-awake 24h` form used by update workflows no longer exists (`toggle | status | matches`). Default `XDG_RUNTIME_DIR` in the script and update the update workflow's keep-awake commands.
 
 ## OpenCode runtime
