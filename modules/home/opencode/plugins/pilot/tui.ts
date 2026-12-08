@@ -92,13 +92,19 @@ export default Plugin.define({
                   jsx("b", { children: "Tasks" }),
                   ...(open ? [] : [jsx("span", {
                     style: { fg: theme.text.muted },
-                    children: ` (${total(current.groups, "inFlight")} in flight, ${total(current.groups, "startable")} startable)`,
+                    children: ` (${total(current.groups, "inFlight")} in flight, ${total(current.groups, "startable")} startable`
+                      + `${current.idle.count > 0 ? `, ${current.idle.count} for you` : ""})`,
                   })]),
                 ],
               }),
             ],
           }),
           ...(open ? current.groups.flatMap(group) : []),
+          // Brian's own tasks away from the computer, for while agents work.
+          ...(open && current.idle.count > 0 ? [
+            jsx("text", { fg: theme.text.base, wrapMode: "none", children: jsx("b", { children: "while you wait" }) }),
+            ...list("yours", current.idle),
+          ] : []),
         ],
       })
     }

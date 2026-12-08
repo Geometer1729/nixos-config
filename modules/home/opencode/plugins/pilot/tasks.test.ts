@@ -30,6 +30,7 @@ test("the summary leads with fresh startable work, work first during work hours,
     ],
     agents: [{ description: "BRD-22: Meta", tags: ["@work"] }],
     waiting: [{ description: "A ready PR" }, { description: "Another" }],
+    idle: [],
   }
   const weekday = taskSummary(reports, tuesday, zone)
   assert.match(weekday, /Startable, no session yet: 2\. First \(work hours: work first\): "BRD-204: Log the probe header" \(bot_verification, work\); "Move Steam" \(WorkCenter\)\./)
@@ -37,7 +38,7 @@ test("the summary leads with fresh startable work, work first during work hours,
   assert.match(weekday, /Waiting on others: 2\./)
   assert.match(weekday, /Over a month old, to re-examine rather than start: 1\./)
   assert.match(taskSummary(reports, saturday, zone), /First: "Move Steam" \(WorkCenter\); "BRD-204/)
-  assert.match(taskSummary({ startable: [], agents: [], waiting: [] }, tuesday, zone), /Startable, no session yet: 0\.\n/)
+  assert.match(taskSummary({ startable: [], agents: [], waiting: [], idle: [] }, tuesday, zone), /Startable, no session yet: 0\.\n/)
 })
 
 test("the sidebar groups tasks as work, conf or other, with +@work winning over the project", () => {
@@ -83,7 +84,21 @@ test("the sidebar lists each group's in-flight and fresh startable tasks, counti
       },
       { group: "other", inFlight: { count: 0, names: [] }, paused: 0, startable: { count: 1, names: ["Move Steam"] } },
     ],
+    idle: { count: 0, names: [] },
   })
+})
+
+test("the sidebar lists Brian's own tasks for while agents work, in the report's order", () => {
+  const idle = [
+    { description: "mail back\nwedding thank yous", urgency: 9 },
+    { description: "shred junk mail", urgency: 6 },
+    { description: "water plants", urgency: 2 },
+    { description: "fold laundry", urgency: 1 },
+  ]
+  assert.deepEqual(sidebarSummary({ startable: [], agents: [], idle }, tuesday, zone).idle,
+    { count: 4, names: ["mail back wedding thank yous", "shred junk mail"] })
+  assert.deepEqual(sidebarSummary({ startable: [], agents: [], idle: idle.slice(0, 3) }, tuesday, zone).idle,
+    { count: 3, names: ["mail back wedding thank yous", "shred junk mail", "water plants"] })
 })
 
 test("the sidebar names the last task instead of saying one more, an older one if it must", () => {

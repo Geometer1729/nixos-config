@@ -22,6 +22,8 @@ export interface Reports {
   startable: TaskLike[]
   agents: TaskLike[]
   waiting: TaskLike[]
+  /** Home tasks away from the computer, for while agents work, in the report's order. */
+  idle: TaskLike[]
 }
 
 const monthMs = 30 * 86_400_000
@@ -119,6 +121,8 @@ export interface GroupTasks {
 export interface SidebarTasks {
   /** One per group, in `groups` order. */
   groups: GroupTasks[]
+  /** Brian's own tasks for while agents work, in the idle report's order. */
+  idle: TaskList
 }
 
 /** The sidebar wraps and cuts to its width; this only bounds what crosses the RPC. */
@@ -136,7 +140,7 @@ export const links = (task: TaskLike) => task.opencode?.split(/\s+/).filter(Bool
  * the first group of its tasks, in `groups` order.
  */
 export function sidebarSummary(
-  reports: Pick<Reports, "startable" | "agents">, now: number, timeZone: string,
+  reports: Pick<Reports, "startable" | "agents"> & Partial<Pick<Reports, "idle">>, now: number, timeZone: string,
   sessions: ReadonlyMap<string, LinkedSession> = new Map(), top = 2,
 ): SidebarTasks {
   const fresh = freshStartable(reports.startable, now, workHours(now, timeZone))
@@ -165,6 +169,7 @@ export function sidebarSummary(
       paused: paused.filter((task) => group(task) === each).length,
       startable: list(startable.filter((task) => group(task) === each).map(name)),
     })),
+    idle: list((reports.idle ?? []).map(name)),
   }
 }
 
@@ -193,6 +198,6 @@ export async function readReports(task: string, signal: AbortSignal): Promise<Re
     const { stdout } = await exec(task, ["rc.verbose=nothing", "rc.hooks=0", "export", report], { signal, maxBuffer: 16 << 20 })
     return JSON.parse(stdout) as TaskLike[]
   }
-  const [startable, agents, waiting] = await Promise.all([run("startable"), run("agents"), run("waiting")])
-  return { startable, agents, waiting }
+  const [startable, agents, waiting, idle] = await Promise.all([run("startable"), run("agents"), run("waiting"), run("idle")])
+  return { startable, agents, waiting, idle }
 }

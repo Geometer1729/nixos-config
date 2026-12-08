@@ -54,6 +54,14 @@ let
       filter = "status:pending -BLOCKED -waiting opencode.none: ( ( -next -someday ) or +agent )";
       sort = "urgency-";
     };
+    # What Brian can do away from the screen while agents work: home tasks
+    # that are neither for an agent nor at the computer.
+    idle = {
+      description = "Home tasks away from the computer, for while agents work";
+      columns = [ "id" "entry.age" "estimate" "project" "description.count" "urgency" ];
+      filter = "status:pending +next +@home -@computer -agent -daily -waiting -BLOCKED";
+      sort = "urgency-,entry+";
+    };
     inbox = {
       description = "GTD Inbox - items to process";
       columns = [ "id" "entry.age" "description" ];
