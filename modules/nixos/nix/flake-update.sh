@@ -192,6 +192,25 @@ fi
 echo "Full changelog: $CHANGELOG"
 echo ""
 
+# Inputs whose requested branch changed (a release bump such as nixos-26.05 ->
+# nixos-26.11). Their commit lists span two release branches and are capped,
+# so they are reviewed through release notes instead.
+REF_CHANGES_FILE="$FLAKE_UPDATE_DIR/ref-changes.json"
+while IFS= read -r input; do
+  old_ref=$(get_input_ref "$OLD_LOCK" "$input")
+  new_ref=$(get_input_ref "$NEW_LOCK" "$input")
+  if [[ -n "$old_ref$new_ref" && "$old_ref" != "$new_ref" ]]; then
+    jq -n --arg name "$input" --arg old_ref "$old_ref" --arg new_ref "$new_ref" \
+      '{name: $name, old_ref: $old_ref, new_ref: $new_ref}'
+  fi
+done < <(get_direct_inputs "$NEW_LOCK") | jq -s '.' > "$REF_CHANGES_FILE"
+
+if [[ $(jq 'length' "$REF_CHANGES_FILE") -gt 0 ]]; then
+  echo "=== Branch Changes (release bump) ==="
+  jq -r '.[] | "  - \(.name): \(.old_ref) -> \(.new_ref)"' "$REF_CHANGES_FILE"
+  echo ""
+fi
+
 # Check if the root nixpkgs input was updated and run specialized analysis.
 # Some locks contain additional followed nixpkgs nodes; those may be unchanged
 # even when the root nixpkgs input changed.
@@ -199,8 +218,56 @@ NIXPKGS_OLD_LOCKED=$(get_input_info "$OLD_LOCK" nixpkgs)
 NIXPKGS_NEW_LOCKED=$(get_input_info "$NEW_LOCK" nixpkgs)
 NIXPKGS_OLD_REV=$(get_rev "$NIXPKGS_OLD_LOCKED")
 NIXPKGS_NEW_REV=$(get_rev "$NIXPKGS_NEW_LOCKED")
+NIXPKGS_OLD_REF=$(get_input_ref "$OLD_LOCK" nixpkgs)
+NIXPKGS_NEW_REF=$(get_input_ref "$NEW_LOCK" nixpkgs)
 
-if [[ -n "$NIXPKGS_OLD_REV" && -n "$NIXPKGS_NEW_REV" && "$NIXPKGS_OLD_REV" != "$NIXPKGS_NEW_REV" ]]; then
+if [[ -n "$NIXPKGS_NEW_REV" && "$NIXPKGS_OLD_REF" != "$NIXPKGS_NEW_REF" ]] && ! $NO_FETCH; then
+  # A release bump: the old revision is on another branch, so there is no
+  # commit range to scan. Extract the new release's notes instead.
+  log_info "nixpkgs moved $NIXPKGS_OLD_REF -> $NIXPKGS_NEW_REF; extracting release notes..."
+  NIXPKGS_REPO="${NIXPKGS_REPO:-$HOME/Code/nixpkgs}"
+  RELEASE=$(sed -n 's/.*[^0-9]\([0-9][0-9]\)\.\([0-9][0-9]\)$/\1\2/p' <<<"$NIXPKGS_NEW_REF")
+  NOTES_DIR="$FLAKE_UPDATE_DIR/release-notes"
+  mkdir -p "$NOTES_DIR"
+  if ! git -C "$NIXPKGS_REPO" cat-file -e "$NIXPKGS_NEW_REV^{commit}" 2>/dev/null; then
+    git -C "$NIXPKGS_REPO" fetch --no-tags origin "$NIXPKGS_NEW_REV" >&2
+  fi
+  NOTES=()
+  NOTES_ERROR=""
+  if [[ -z $RELEASE ]]; then
+    NOTES_ERROR="could not read a release number from ref $NIXPKGS_NEW_REF"
+  else
+    for notes in "nixos/doc/manual/release-notes/rl-$RELEASE.section.md" "doc/release-notes/rl-$RELEASE.section.md"; do
+      out="$NOTES_DIR/nixpkgs-${notes%%/*}-rl-$RELEASE.md"
+      if git -C "$NIXPKGS_REPO" show "$NIXPKGS_NEW_REV:$notes" >"$out" 2>/dev/null; then
+        NOTES+=("$out")
+      else
+        rm -f "$out"
+        NOTES_ERROR="missing $notes at $NIXPKGS_NEW_REV"
+      fi
+    done
+  fi
+  jq -n \
+    --arg old_rev "$NIXPKGS_OLD_REV" \
+    --arg new_rev "$NIXPKGS_NEW_REV" \
+    --arg old_ref "$NIXPKGS_OLD_REF" \
+    --arg new_ref "$NIXPKGS_NEW_REF" \
+    --arg error "$NOTES_ERROR" \
+    '{
+      old_rev: $old_rev,
+      new_rev: $new_rev,
+      release_bump: {old_ref: $old_ref, new_ref: $new_ref},
+      release_notes: $ARGS.positional,
+      range_complete: false,
+      relevant_changes: []
+    } + (if $error == "" then {} else {error: $error} end)' \
+    --args "${NOTES[@]}" > "$FLAKE_UPDATE_DIR/nixpkgs-changelog.json"
+  echo "=== nixpkgs Release Bump ==="
+  echo "No commit range across release branches; review the release notes:"
+  printf '  %s\n' "${NOTES[@]}"
+  [[ -n $NOTES_ERROR ]] && log_warn "release notes: $NOTES_ERROR"
+  echo ""
+elif [[ -n "$NIXPKGS_OLD_REV" && -n "$NIXPKGS_NEW_REV" && "$NIXPKGS_OLD_REV" != "$NIXPKGS_NEW_REV" ]]; then
   if ! $NO_FETCH; then
     log_info "nixpkgs was updated, running specialized analysis..."
     NIXPKGS_ANALYSIS_ERROR="$FLAKE_UPDATE_DIR/nixpkgs-changelog.err"

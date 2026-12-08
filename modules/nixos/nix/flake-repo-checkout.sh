@@ -27,8 +27,8 @@ if [[ ! $OLD_REV =~ ^[0-9a-fA-F]{40}$ || ! $NEW_REV =~ ^[0-9a-fA-F]{40}$ ]]; the
   echo "Revisions must be full 40-character Git commit IDs" >&2
   exit 2
 fi
-if [[ $DESTINATION != /tmp/flake-update/*/repos/* ]]; then
-  echo "Destination must be under /tmp/flake-update/<run>/repos" >&2
+if [[ $DESTINATION != "$HOME"/Code/flake-update-artifacts/*/repos/* ]]; then
+  echo "Destination must be under ~/Code/flake-update-artifacts/<run>/repos" >&2
   exit 2
 fi
 if [[ -e $DESTINATION ]]; then

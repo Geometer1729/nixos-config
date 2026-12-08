@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Shared functions for flake update scripts
 
-# Output directory for update artifacts
-FLAKE_UPDATE_DIR="${FLAKE_UPDATE_DIR:-/tmp/flake-update}"
+# Update artifacts live on persisted storage, so a reboot mid-update keeps them.
+# Each run gets update-MM-DD-YY under the root.
+FLAKE_UPDATE_ROOT="$HOME/Code/flake-update-artifacts"
+FLAKE_UPDATE_DIR="${FLAKE_UPDATE_DIR:-$FLAKE_UPDATE_ROOT/update-$(date +%m-%d-%y)}"
 
 # Ensure output directory exists
 ensure_output_dir() {
@@ -33,6 +35,21 @@ get_input_info() {
   fi
 
   jq -c ".nodes[\"$node_name\"].locked // empty" "$lock_file" 2>/dev/null
+}
+
+# Get the requested ref (branch) of an input, empty when it tracks the default
+# Args: $1 - path to flake.lock, $2 - input name
+get_input_ref() {
+  local lock_file="$1"
+  local input_name="$2"
+
+  # An input missing from this lock (added or removed) has no ref.
+  jq -r --arg input "$input_name" '
+    . as $lock
+    | ($lock.nodes.root.inputs[$input] // empty)
+    | (if type == "array" then .[0] else . end) as $name
+    | $lock.nodes[$name].original.ref // empty
+  ' "$lock_file" 2>/dev/null
 }
 
 # Extract GitHub owner/repo from locked info

@@ -42,10 +42,8 @@ let
     (command: [
       "nix develop --command ${command}"
       "nix develop .#* --command ${command}"
-      "nix develop ${config.home.homeDirectory}/Code/conf-update-* --command ${command}"
       "nix develop -c ${command}"
       "nix develop .#* -c ${command}"
-      "nix develop ${config.home.homeDirectory}/Code/conf-update-* -c ${command}"
       "direnv exec . ${command}"
     ])
     developmentBashCommands;
@@ -270,8 +268,6 @@ let
     "git range-diff*"
     "git patch-id*"
     "git worktree list*"
-    "git worktree add --no-track -b update-* ${config.home.homeDirectory}/Code/conf-update-* HEAD"
-    "git worktree add ${config.home.homeDirectory}/Code/conf-update-* update-*"
     "git config --get*"
     "git config --list*"
     "git blame*"
@@ -279,14 +275,14 @@ let
     "git describe*"
     "git tag"
     "git tag --list*"
-    "git clone --filter=blob:none --no-checkout * /tmp/flake-update/*"
-    "git -C /tmp/flake-update/* fetch*"
-    "git -C /tmp/flake-update/* checkout --detach*"
-    "git -C /tmp/flake-update/* worktree add --detach /tmp/flake-update/*"
+    "git clone --filter=blob:none --no-checkout * ${config.home.homeDirectory}/Code/flake-update-artifacts/*"
+    "git -C ${config.home.homeDirectory}/Code/flake-update-artifacts/* fetch*"
+    "git -C ${config.home.homeDirectory}/Code/flake-update-artifacts/* checkout --detach*"
+    "git -C ${config.home.homeDirectory}/Code/flake-update-artifacts/* worktree add --detach ${config.home.homeDirectory}/Code/flake-update-artifacts/*"
     "gh api*"
-    "gh repo clone * /tmp/flake-update/* -- --no-checkout"
+    "gh repo clone * ${config.home.homeDirectory}/Code/flake-update-artifacts/* -- --no-checkout"
+    "rm -rf ${config.home.homeDirectory}/Code/flake-update-artifacts"
     "bash -n *"
-    "direnv allow ${config.home.homeDirectory}/Code/conf-update-*"
     "direnv reload"
     "direnv status*"
     "opencode --help*"
@@ -421,7 +417,7 @@ map (rule "external_directory" "allow") [
   "/nix/store/*"
   "/tmp/*"
   "${home}/conf/*"
-  "${home}/Code/conf-update-*"
+  "${home}/Code/flake-update-artifacts/*"
   "${home}/Code/nixpkgs/*"
   "${home}/Documents/vw/tasks/*"
 ]
@@ -456,6 +452,6 @@ map (rule "external_directory" "allow") [
 ]
 ++ map (rule "edit" "allow") [
   "/tmp/*"
-  "${home}/Code/conf-update-*"
+  "${home}/Code/flake-update-artifacts/*"
   "${home}/Documents/vw/tasks/*"
 ]
