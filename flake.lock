@@ -483,22 +483,6 @@
         "type": "github"
       }
     },
-    "nixpkgs_2": {
-      "locked": {
-        "lastModified": 1793865203,
-        "narHash": "sha256-/cpdPHaySDIyCgZI6EWngiM6jK3YLUNzv1b7lTzy6Bk=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "c56a87d8e41ce69bd2af57eb35dcc117a9dfca33",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "nixos-26.05",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
     "nixvim": {
       "inputs": {
         "flake-parts": [
@@ -704,7 +688,6 @@
         "taskopen": "taskopen",
         "telescope-vimwiki-nvim": "telescope-vimwiki-nvim",
         "tinted-tmux": "tinted-tmux",
-        "xlibre-overlay": "xlibre-overlay",
         "zsh-nix-shell": "zsh-nix-shell"
       }
     },
@@ -926,28 +909,6 @@
         "owner": "tinted-theming",
         "repo": "base16-zed",
         "type": "github"
-      }
-    },
-    "xlibre-overlay": {
-      "inputs": {
-        "flake-parts": [
-          "flake-parts"
-        ],
-        "nixpkgs": "nixpkgs_2"
-      },
-      "locked": {
-        "lastModified": 1794158560,
-        "narHash": "sha256-5W69n+djt96tlixqLiCkmRP2AmK3gxFzXnDJvhOYt3g=",
-        "ref": "dev-for-26.05",
-        "rev": "a31d1300e931c35e1705cd2a15840190108429b0",
-        "revCount": 238,
-        "type": "git",
-        "url": "https://codeberg.org/takagemacoed/xlibre-overlay"
-      },
-      "original": {
-        "ref": "dev-for-26.05",
-        "type": "git",
-        "url": "https://codeberg.org/takagemacoed/xlibre-overlay"
       }
     },
     "zsh-nix-shell": {

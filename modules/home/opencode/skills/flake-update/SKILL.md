@@ -64,9 +64,7 @@ changed top-level input before continuing.
 `ref-changes.json` lists inputs whose branch moved (`nixos-26.05` ->
 `nixos-26.11`). A NixOS release bump moves nixpkgs, home-manager, nixvim and
 stylix together; when the flake moves one, move the others to the same
-release. Move `xlibre-overlay` only once its branch for the release is the
-maintained one; otherwise keep it and say why in the report. For a nixpkgs
-release bump,
+release. For a nixpkgs release bump,
 `nixpkgs-changelog.json` has `release_bump` and `release_notes` instead of a
 commit range: there are no batches, and steps 2 and 3 change as follows.
 

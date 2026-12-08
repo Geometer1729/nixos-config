@@ -111,22 +111,6 @@
     # modules/nixos/gaming/default.nix says when this input goes.
     prismlauncher.url = "github:PrismLauncher/PrismLauncher/develop";
     prismlauncher.inputs.nixpkgs.follows = "nixpkgs";
-
-    # XLibre - X11 fork replacing Xorg
-
-    # HACK: track xlibre-overlay's dev-for-26.05 branch (the maintained one, same commit
-    # as main) on NixOS 26.11: its dev-26.11 branch last moved in Aug 2026 and lags it.
-    # Remove when: xlibre-overlay's dev-26.11 branch is at or ahead of dev-for-26.05;
-    # then switch the ref to it.
-    xlibre-overlay.url = "git+https://codeberg.org/takagemacoed/xlibre-overlay?ref=dev-for-26.05";
-    # HACK: no nixpkgs follows: xlibre-overlay doesn't build against our nixpkgs ("the
-    # follow breaks everything"), so it keeps its own locked nixpkgs (nixos-26.05).
-    # Remove when: xlibre-overlay builds with the follows below uncommented (likely once
-    # the branch we track locks nixos-26.11).
-    #
-    #xlibre-overlay.inputs.nixpkgs.follows = "nixpkgs";
-    xlibre-overlay.inputs.flake-parts.follows = "flake-parts";
-
   };
 
   # Wired using https://nixos-unified.org/autowiring.html
