@@ -174,14 +174,9 @@ in
     package = pkgs.nixVersions.stable;
     settings = {
       max-jobs = 2;
-      # HACK: durin's cache has no `retry-attempts=1` here, unlike nix/default.nix and
-      # useBuilders.nix: narvi runs Nix stable, and 2.34 lacked that store setting.
-      # Remove when: narvi's nix.package is Nix >= 2.35 (it has retry-attempts); then
-      # add `&retry-attempts=1` back to both durin URLs.
-      #
       # Preserve this cache server's upstreams rather than substituting from itself.
-      substituters = lib.mkForce [ "https://cache.nixos.org/" "http://durin:5000?priority=50" ];
-      trusted-substituters = lib.mkForce [ "http://durin:5000?priority=50" ];
+      substituters = lib.mkForce [ "https://cache.nixos.org/" "http://durin:5000?priority=50&retry-attempts=1" ];
+      trusted-substituters = lib.mkForce [ "http://durin:5000?priority=50&retry-attempts=1" ];
       trusted-public-keys = lib.mkForce [
         "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
         "am:Z8PSUn37U1JU2UXWxnfHPpMQDrCcXa3oLMvNCVPUz5s="
