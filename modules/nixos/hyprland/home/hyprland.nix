@@ -176,8 +176,6 @@ in
             # Upstream: hyprwm/hyprlock#1064
             # Remove when: hyprwm/hyprlock#1064 is fixed in nixpkgs' hyprlock (0.9.7 now).
             allow_session_lock_restore = true;
-            #enable_swallow = true;
-            #swallow_regex = ".*prismlauncher.*";
           };
 
           group = {
@@ -210,8 +208,6 @@ in
             onMonitor cfg.primaryMonitor (lib.range 1 22);
 
         window_rule = [
-          # Force prismlauncher to tile to prevent floating positioning issues with swallow
-          { match.class = "prismlauncher"; tile = true; }
           # Maximize messaging apps on workspace 21 (xmonad Full layout style)
           { match.class = "(discord|signal|slack)"; fullscreen_state = "1 0"; }
           # Page fullscreen requests (YouTube f) only tell Brave it is fullscreen.
