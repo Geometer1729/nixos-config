@@ -480,34 +480,6 @@ in
           options.synthesize = lib.getExe config.scripts.speech.packages.speak-synthesize;
           options.play = lib.getExe config.scripts.speech.packages.speak-play;
         }];
-      # HACK: gpt-6-astra is defined by hand because OpenCode's model list
-      # (models.dev) didn't have it when it was added (2026-09-08).
-      # Remove when: models.dev's openai provider lists gpt-6-astra with these
-      # variants (it lists the model as of 2026-12-08).
-      #
-      # V2 model format (variants list, modelID, capabilities). Since 2.4.5 it
-      # belongs under `providers`; the deprecated V1 `provider` skips it.
-      providers = {
-        openai.models."gpt-6-astra" = {
-          modelID = "gpt-6-astra";
-          name = "GPT-6 Astra";
-          capabilities = {
-            tools = true;
-            input = [ "text" "image" ];
-            output = [ "text" ];
-          };
-          limit = {
-            context = 1050000;
-            output = 128000;
-          };
-          variants = map
-            (reasoningEffort: {
-              id = reasoningEffort;
-              settings = { inherit reasoningEffort; };
-            })
-            [ "low" "medium" "high" "xhigh" "max" ];
-        };
-      };
       # OpenCode knows no "auto": it asks, and the auto-mode plugin answers.
       permissions = map
         (rule: removeAttrs rule [ "reason" ] // lib.optionalAttrs (rule.effect == "auto") { effect = "ask"; })
