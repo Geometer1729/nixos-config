@@ -1,10 +1,5 @@
 { pkgs, lib, nixpkgsSource ? null, pluginSources }:
 {
-  # HACK: silences nixvim's warning that its release differs from nixpkgs'.
-  # Remove when: the nixvim input follows the same release branch as nixpkgs
-  # (both nixos-26.11 now) and the check passes for the standalone nvim too
-  # (modules/flake-parts/neovim.nix).
-  version.enableNixpkgsReleaseCheck = false;
   nixpkgs = lib.optionalAttrs (nixpkgsSource != null) {
     source = nixpkgsSource;
   };
