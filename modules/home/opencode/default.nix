@@ -38,13 +38,6 @@ let
   # under tmux, so wrapped URLs only open their clicked row; tmux forwards them
   # via the hyperlinks terminal feature (modules/home/tmux).
   # Remove when: OpenTUI emits OSC 8 links under tmux without FORCE_HYPERLINK.
-  #
-  # HACK: NPM_CONFIG_FORCE (installPhase's wrapper): opencode-vim's broad peer
-  # ranges made OpenCode's npm install of it resolve a conflicting OpenTUI tree.
-  # plugins/package.nix now builds it and every plugin is registered by file://
-  # path, so OpenCode likely installs nothing from npm.
-  # Remove when: no plugin entry in opencode.json or cli.json is an npm package
-  # name (true now; drop it and check the vim plugin still loads).
   opencode = pkgs.stdenv.mkDerivation {
     pname = "opencode";
     version = npmVersion inputs.opencode-npm;
@@ -72,7 +65,6 @@ let
         --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.ripgrep ]} \
         --set NIX_LD ${pkgs.stdenv.cc.bintools.dynamicLinker} \
         --prefix NIX_LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath [ pkgs.wayland pkgs.stdenv.cc.cc.lib ]} \
-        --set NPM_CONFIG_FORCE true \
         --set DIRENV_NO_TMUX_RENAME true \
         --set OPENCODE_DISABLE_AUTOUPDATE true \
         --set FORCE_HYPERLINK 1 \
