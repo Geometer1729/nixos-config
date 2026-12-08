@@ -35,3 +35,9 @@ test("the prompt carries the action and the user's words", () => {
   assert.match(text, /Command as written:\ncd \/work && rm -rf build\n/, "pipes and $(…) survive")
   assert.match(text, /<message 1>\nclean the build and rerun\n<\/message 1>/)
 })
+
+test("a read-only session gets the read-only policy", () => {
+  const base = { action: "shell", resources: ["ls"], all: ["ls"], directory: "/work", intent: [], home: "/home/u" }
+  assert.match(prompt({ ...base, readOnly: true }), /planning session: it may look but not change anything/)
+  assert.doesNotMatch(prompt(base), /planning session/)
+})

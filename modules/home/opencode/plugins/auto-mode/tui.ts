@@ -28,6 +28,8 @@ export default Plugin.define({
       // Subagents inherit the change; reload whatever is cached.
       for (const known of states().keys()) if (known !== sessionID) load(known)
       remember(sessionID, on ? { on } : { on, why: "toggled" })
+      // A plan session turning back on is read-only again: ask which.
+      if (on) load(sessionID)
       context.ui.toast.show({
         message: on ? "Auto mode on: the classifier answers permission asks" : "Auto mode off: every ask comes to you",
         variant: on ? "success" : "warning",
@@ -54,7 +56,7 @@ export default Plugin.define({
           fg: state.on ? theme.text.muted : theme.status?.warning ?? theme.text.base,
           wrapMode: "none",
           // Not "auto": the TUI's own auto-accept setting shows that.
-          children: state.on ? "auto mode" : state.why === "plan" ? "manual (plan)" : "manual",
+          children: state.on ? state.readOnly ? "auto mode (read-only)" : "auto mode" : "manual",
         })
       }
     }

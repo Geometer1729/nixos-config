@@ -168,6 +168,9 @@ let
     "gh auth status*"
     "gh status*"
     "gh pr checks*"
+    "gh pr comment*"
+    "gh pr edit*"
+    "gh pr ready*"
     "gh pr diff*"
     "gh pr list*"
     "gh pr status*"
@@ -193,6 +196,22 @@ let
 
   allowedBashCommands = [
     "ls*"
+    "fd*"
+    "awk*"
+    "tr*"
+    "seq*"
+    "sed -n *"
+    "uptime*"
+    "ping *"
+    "ss *"
+    "tailscale status*"
+    "cd *"
+    "read *"
+    "[ *"
+    "mkdir -p *"
+    "npm view*"
+    "npm explain*"
+    "npm ls*"
     "rg*"
     "find*"
     "grep*"
@@ -241,7 +260,9 @@ let
     "printf*"
     "notify-send *"
     "task add *"
-    "task _get *"
+    "task _*"
+    "task * export"
+    "task export"
     "true"
     "test*"
     "expr*"
@@ -275,6 +296,11 @@ let
     "git describe*"
     "git tag"
     "git tag --list*"
+    "git fetch*"
+    "git add*"
+    "git commit*"
+    "git switch*"
+    "git worktree add*"
     "git clone --filter=blob:none --no-checkout * ${config.home.homeDirectory}/Code/flake-update-artifacts/*"
     "git -C ${config.home.homeDirectory}/Code/flake-update-artifacts/* fetch*"
     "git -C ${config.home.homeDirectory}/Code/flake-update-artifacts/* checkout --detach*"
@@ -322,7 +348,9 @@ let
     "just --justfile * switch"
     "just test*"
     "nvd diff*"
+    "systemctl --version"
     "systemctl --failed*"
+    "systemctl --user --failed*"
     "systemctl status*"
     "systemctl show*"
     "systemctl cat*"
@@ -339,8 +367,7 @@ let
     "systemctl --user list-timers*"
     "systemctl --user is-active*"
     "systemctl --user is-enabled*"
-    "journalctl -p*"
-    "journalctl -u * -b --no-pager -n *"
+    "journalctl*"
     "tmux show-environment*"
     "tmux display-message*"
     "podman ps*"
@@ -362,16 +389,23 @@ let
   # Everything else not allowed above is "auto". git push is judged by the
   # auto-mode plugin (plugins/auto-mode/push.ts), which also catches `git -C`.
   askBashCommands = {
-    "discards uncommitted work" = [ "git reset --hard*" "git clean -*f*" "git stash drop*" "git stash clear*" "git checkout -f*" ];
+    "discards uncommitted work" = [
+      "git reset --hard*"
+      "git clean -*f*"
+      "git stash drop*"
+      "git stash clear*"
+      "git checkout -f*"
+      "git switch -f*"
+      "git switch --force*"
+      "git switch --discard-changes*"
+    ];
     "deletes a branch or tag" = [ "git branch -d *" "git branch -D *" "git branch --delete*" "git tag -d *" "git tag --delete*" ];
     "publishes on GitHub as you" = [
       "gh pr create*"
       "gh pr merge*"
       "gh pr close*"
       "gh pr reopen*"
-      "gh pr comment*"
       "gh pr review*"
-      "gh pr edit*"
       "gh issue create*"
       "gh issue comment*"
       "gh issue close*"
@@ -385,11 +419,31 @@ let
     "writes to Linear as you" = [ "linearis * create*" "linearis * update*" "linearis * delete*" "linearis * archive*" ];
   };
 
+  # Exceptions to the asks: help text, and opening a draft PR (merging asks).
+  allowedAfterAsks = [
+    "linearis * --help*"
+    "linearis * -h"
+    "gh pr create *--draft*"
+  ];
+
   # Allowed above but sometimes risky: the classifier tells `cat` of a secret
   # from a grep for its path or a use that never prints it, and gh api's
   # GraphQL queries from its writes. A secret only asks when its value would
   # reach what the agent reads (the read tool's rules below always ask).
   autoBashCommands = [
+    # Allowed above, except where they run or delete things.
+    "fd *-x *"
+    "fd *-X *"
+    "fd *--exec*"
+    "find *-delete*"
+    "find *-exec*"
+    "find *-ok*"
+    "sed -n*-i*"
+    "journalctl *--vacuum*"
+    "journalctl *--rotate*"
+    "journalctl *--flush*"
+    "journalctl *--relinquish-var*"
+    "journalctl *--setup-keys*"
     "*/run/secrets/*"
     "*.ssh/id_*"
     "*sops -d*"
@@ -443,6 +497,7 @@ map (rule "external_directory" "allow") [
 ++ builtins.concatLists (builtins.attrValues (builtins.mapAttrs
   (reason: map (ruleWithReason "shell" "ask" reason))
   askBashCommands))
+++ map (rule "shell" "allow") allowedAfterAsks
 ++ [
   # browse's per-relay files dir is shared by every agent; deleting it
   # breaks every execute until the relay restarts.

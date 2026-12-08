@@ -418,7 +418,8 @@ in
         # Answers the asks of "auto" permission rules (permissions.nix): edits in
         # the session's directory and pushes of its branch outright, the rest by
         # a fast classifier that allows or explains the risk. /auto toggles it per
-        # session; plan sessions stay manual. opencode-auto-log reads its log.
+        # session; in plan sessions it allows only read-only actions. opencode-auto-log
+        # reads its log.
         {
           package = "file://${plugins}/auto-mode";
           options = {
@@ -426,7 +427,7 @@ in
             model = "openai/gpt-6-luna-fast";
             git = lib.getExe config.programs.git.package;
             log = autoModeLog;
-            manualAgents = [ "plan" ];
+            readOnlyAgents = [ "plan" ];
           };
         }
       ] ++ lib.optionals machine.hasGui [{

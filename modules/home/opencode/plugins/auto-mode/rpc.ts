@@ -2,13 +2,15 @@ import { Rpc } from "@opencode/plugin/rpc"
 
 export interface State {
   readonly on: boolean
-  /** Why it's off: "plan" for plan sessions, "toggled" after /auto. */
+  /** Why it's off: "toggled" after /auto. */
   readonly why?: string
+  /** On, but allowing only read-only actions: plan sessions. */
+  readonly readOnly?: boolean
 }
 
 const state = {
   type: "object",
-  properties: { on: { type: "boolean" }, why: { type: "string" } },
+  properties: { on: { type: "boolean" }, why: { type: "string" }, readOnly: { type: "boolean" } },
   required: ["on"],
   additionalProperties: false,
 } as const

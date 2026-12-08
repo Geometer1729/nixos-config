@@ -5,7 +5,7 @@ import { homedir } from "node:os"
 import { dirname, isAbsolute, resolve } from "node:path"
 
 import { type Decision, parse, prompt, type Request } from "./classify.ts"
-import { parsePush, pushRisk } from "./push.ts"
+import { parsePush, pushRisk, type Repository } from "./push.ts"
 import { AutoMode, type State } from "./rpc.ts"
 import { parseRules, verdict } from "./rules.ts"
 
@@ -14,8 +14,8 @@ import { parseRules, verdict } from "./rules.ts"
 // directory are allowed, `git push` is judged by push.ts, and the rest goes to
 // a fast model that allows or asks (classify.ts), never denies. Explicit "ask"
 // rules still prompt, with their reason. Every decision is logged as JSONL for
-// opencode-auto-log. On by default except in plan sessions; /auto toggles it
-// for a session and its subagents.
+// opencode-auto-log. On by default; in plan sessions it allows only read-only
+// actions. /auto toggles it for a session and its subagents.
 
 const report = (error: unknown) => console.error("OpenCode auto-mode:", error)
 
@@ -67,8 +67,8 @@ export default Plugin.define({
     const model = parseModel(stringOption(ctx.options.model, "model"))
     const git = stringOption(ctx.options.git, "git")
     const log = stringOption(ctx.options.log, "log")
-    const manualAgents = new Set(Array.isArray(ctx.options.manualAgents)
-      ? ctx.options.manualAgents.filter((agent): agent is string => typeof agent === "string")
+    const readOnlyAgents = new Set(Array.isArray(ctx.options.readOnlyAgents)
+      ? ctx.options.readOnlyAgents.filter((agent): agent is string => typeof agent === "string")
       : ["plan"])
     const home = homedir()
 
@@ -94,14 +94,14 @@ export default Plugin.define({
 
     const toggleKey = (sessionID: string) => `session/${sessionID}`
     const stateOf = async (sessions: readonly SessionLike[], agent?: string): Promise<State> => {
-      if ((agent && manualAgents.has(agent)) || sessions.some((session) => session.agent && manualAgents.has(session.agent))) {
-        return { on: false, why: "plan" }
-      }
+      const readOnly = (agent !== undefined && readOnlyAgents.has(agent))
+        || sessions.some((session) => session.agent && readOnlyAgents.has(session.agent))
+      const on: State = readOnly ? { on: true, readOnly } : { on: true }
       for (const session of sessions) {
         const stored = await ctx.storage.get(toggleKey(session.id))
-        if (typeof stored === "boolean") return stored ? { on: true } : { on: false, why: "toggled" }
+        if (typeof stored === "boolean") return stored ? on : { on: false, why: "toggled" }
       }
-      return { on: true }
+      return on
     }
 
     const rpc = await ctx.rpc.register(AutoMode, {
@@ -136,18 +136,37 @@ export default Plugin.define({
         .map((message) => message.text!)
     }
 
-    // The shell command as the agent wrote it, from the tool call asking: the
-    // permission check only carries its split-up simple commands.
-    const commandOf = async (sessionID: string, source: { messageID: string; id: string } | undefined) => {
-      if (!source) return undefined
+    // The shell call asking, as the agent wrote it: the permission check only
+    // carries its split-up simple commands, not the pipes and $(…) between
+    // them, nor the directory it runs in.
+    const shellCallOf = async (sessionID: string, source: { messageID: string; id: string } | undefined) => {
+      if (!source) return {}
       const messages = await ctx.session.context({ sessionID }) as unknown as readonly {
         id: string
-        content?: readonly { type: string; id?: string; state?: { input?: { command?: unknown } } }[]
+        content?: readonly { type: string; id?: string; state?: { input?: { command?: unknown; workdir?: unknown } } }[]
       }[]
-      const part = messages.find((message) => message.id === source.messageID)?.content
-        ?.find((each) => each.type === "tool" && each.id === source.id)
-      const command = part?.state?.input?.command
-      return typeof command === "string" ? command : undefined
+      const input = messages.find((message) => message.id === source.messageID)?.content
+        ?.find((each) => each.type === "tool" && each.id === source.id)?.state?.input
+      return {
+        ...(typeof input?.command === "string" ? { command: input.command } : {}),
+        ...(typeof input?.workdir === "string" && input.workdir !== "" ? { workdir: input.workdir } : {}),
+      }
+    }
+
+    // What push.ts needs to know about the repository a push runs in.
+    const repository = async (cwd: string, remote: string | undefined): Promise<Repository> => {
+      const name = remote && /^[\w.-]+$/.test(remote) ? remote : "origin"
+      const [current, head, branches] = await Promise.all([
+        run(git, ["branch", "--show-current"], cwd),
+        run(git, ["symbolic-ref", "--short", `refs/remotes/${name}/HEAD`], cwd),
+        run(git, ["for-each-ref", "--format=%(refname:short)", "refs/heads"], cwd),
+      ])
+      const local = new Set((branches ?? "").split("\n").filter((branch) => branch !== ""))
+      return {
+        current: current || undefined,
+        defaultBranch: head?.startsWith(`${name}/`) ? head.slice(name.length + 1) : undefined,
+        isBranch: (branch) => local.has(branch),
+      }
     }
 
     const classify = async (request: Request): Promise<Decision | string> => {
@@ -188,9 +207,15 @@ export default Plugin.define({
         const root = sessions[sessions.length - 1]!
         const state = await stateOf(sessions, event.agent)
         if (!state.on) return decided(`off:${state.why}`)
-        const directory = session.location.directory
+        const call: { command?: string; workdir?: string } = event.action === "shell"
+          ? await shellCallOf(event.sessionID, event.source as { messageID: string; id: string } | undefined).catch(() => ({}))
+          : {}
+        // Where it runs: the shell tool's workdir, else the session's directory.
+        const directory = resolve(session.location.directory, call.workdir ?? ".")
 
-        if (event.action === "edit" && rule.resources.every((resource) => !isAbsolute(resource))) {
+        const readOnly = state.readOnly === true
+
+        if (!readOnly && event.action === "edit" && rule.resources.every((resource) => !isAbsolute(resource))) {
           event.effect = "allow"
           return decided("inside")
         }
@@ -206,6 +231,10 @@ export default Plugin.define({
               rest.push(resource)
               continue
             }
+            if (readOnly) {
+              event.message = "git push publishes, and this session is read-only (plan)"
+              return decided("push")
+            }
             if (push.risk) {
               event.message = `git push ${push.risk}`
               return decided("push")
@@ -214,8 +243,7 @@ export default Plugin.define({
               rest.push(resource)
               continue
             }
-            const current = await run(git, ["branch", "--show-current"], resolve(directory, push.directory ?? "."))
-            const risk = pushRisk(push, current || undefined)
+            const risk = pushRisk(push, await repository(resolve(directory, push.directory ?? "."), push.remote))
             if (risk) {
               event.message = risk
               return decided("push")
@@ -229,16 +257,14 @@ export default Plugin.define({
           branch = await run(git, ["branch", "--show-current"], directory) || undefined
         }
 
-        const key = JSON.stringify([root.id, event.action, directory, pending])
+        const key = JSON.stringify([root.id, readOnly, event.action, directory, pending])
         if (allowed.has(key)) {
           event.effect = "allow"
           return decided("cache")
         }
 
         const patch = event.metadata?.files
-        const command = event.action === "shell"
-          ? await commandOf(event.sessionID, event.source as { messageID: string; id: string } | undefined).catch(() => undefined)
-          : undefined
+        const command = call.command
         const decision = await classify({
           ...(command ? { command } : {}),
           action: event.action,
@@ -248,6 +274,7 @@ export default Plugin.define({
           directory,
           ...(branch ? { branch } : {}),
           ...(event.agent ? { agent: event.agent } : {}),
+          ...(readOnly ? { readOnly } : {}),
           intent: await intent(root.id),
           ...(patch ? { detail: JSON.stringify(patch) } : {}),
           home,
