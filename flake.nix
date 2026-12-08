@@ -101,11 +101,6 @@
     # overlays/taskopen hack; its marker says when both go.
     taskopen.url = "git+https://codeberg.org/jschlatow/taskopen";
     taskopen.flake = false;
-
-    # PrismLauncher nightly for its sign-in fixes; the marker on its overlay in
-    # modules/nixos/gaming/default.nix says when this input goes.
-    prismlauncher.url = "github:PrismLauncher/PrismLauncher/develop";
-    prismlauncher.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   # Wired using https://nixos-unified.org/autowiring.html
