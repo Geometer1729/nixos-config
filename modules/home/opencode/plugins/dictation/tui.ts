@@ -32,7 +32,9 @@ export default Plugin.define({
         const text = Buffer.concat(chunks).toString("utf8")
         const input = editor()
         if (!input || !text) return socket.end("unavailable\n")
-        // The Vim plugin draws a block cursor only outside insert mode.
+        // HACK: the Vim plugin (@leohenon/opencode-vim-plugin) doesn't expose its
+        // mode, so NORMAL mode is read off its cursor: it draws a block only outside insert mode.
+        // Remove when: the Vim plugin exposes its mode to other plugins.
         const normal = input.cursorStyle?.style === "block"
         input.cursorOffset = insertionPoint(input.plainText, input.cursorOffset, normal)
         input.insertText(insertion(input.plainText.slice(0, input.cursorOffset), text))

@@ -129,7 +129,10 @@ in
     enableDefaultConfig = false;
   };
 
-  # Disable speech-dispatcher - comes as a dependency but not needed
+  # HACK: speech-dispatcher comes in as a dependency and its user units kept
+  # failing; nothing here uses it, so its units are emptied.
+  # Remove when: nothing installed pulls in speech-dispatcher, or its units
+  # start cleanly without this.
   systemd.user.services.speech-dispatcher = lib.mkForce { };
   systemd.user.sockets.speech-dispatcher = lib.mkForce { };
 }

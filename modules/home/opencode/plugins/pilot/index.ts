@@ -110,9 +110,12 @@ export default Plugin.define({
       return excerpts(page.data as unknown as MessageLike[], 800).find((line) => !line.startsWith("Agent: (no text)"))
     }
 
-    // Automatic mode creates a plain "Voice" session with the server's default
-    // agent and model; move it to the pilot agent and the call's model once. A
-    // picked or viewed session keeps its own agent and model.
+    // HACK: the phone apps' Automatic mode creates a plain "Voice" session with
+    // the server's default agent and model, and can't be told which to use, so
+    // move it to the pilot agent and the call's model once.
+    // Remove when: the phone apps' delegator lets you choose the agent and model of its Automatic session.
+    //
+    // A picked or viewed session keeps its own agent and model.
     const adopt = async (id: string) => {
       if (!agent) return
       const session = await ctx.session.get({ sessionID: id })

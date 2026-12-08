@@ -18,7 +18,11 @@ in
     extraOptions = [ ];
   };
 
-  # The upstream module's first watcher is untyped, overlapping the image one.
+  # HACK: home-manager's cliphist service watches every clipboard type even with
+  # allowImages, so it overlaps the cliphist-images watcher; restrict it to text.
+  # Upstream: nix-community/home-manager#7898
+  # Remove when: home-manager's modules/services/cliphist.nix passes --type text
+  # to the main watcher when allowImages is set.
   systemd.user.services.cliphist.Service.ExecStart = lib.mkForce
     "${lib.getExe' pkgs.wl-clipboard "wl-paste"} --type text --watch ${lib.getExe cliphist} store";
 

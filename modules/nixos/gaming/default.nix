@@ -2,7 +2,12 @@
 {
   imports = [ ./steam.nix ];
 
-  # Apply the nightly package before our local runtime-library overlay.
+  # HACK: Prism Launcher nightly, because the nixpkgs release kept failing Microsoft
+  # account sign-in ("auth issues", January 2026).
+  # Remove when: nixpkgs' prismlauncher signs in reliably with this overlay off; then
+  # drop the prismlauncher input and prismlauncher.cachix.org from nix/default.nix.
+  #
+  # Applied before our local runtime-library overlay (overlays/prismlauncher.nix).
   nixpkgs.overlays = lib.mkBefore [ flake.inputs.prismlauncher.overlays.default ];
 
   home-manager.users = {

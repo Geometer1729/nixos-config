@@ -499,8 +499,10 @@ map (rule "external_directory" "allow") [
   askBashCommands))
 ++ map (rule "shell" "allow") allowedAfterAsks
 ++ [
-  # browse's per-relay files dir is shared by every agent; deleting it
-  # breaks every execute until the relay restarts.
+  # HACK: browse's per-relay files dir is shared by every agent, and the relay
+  # doesn't recreate it: deleting it breaks every execute until it restarts.
+  # Remove when: browse recreates a deleted opencode-browser-files-* dir
+  # without a relay restart.
   (rule "shell" "deny" "rm *opencode-browser-files-*")
   (rule "edit" "auto" "*")
   (rule "edit" "deny" "/nix/store/*")

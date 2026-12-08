@@ -6,9 +6,12 @@
   home-manager.sharedModules = [
     {
       stylix.targets.gnome.enable = false;
-      # adw-gtk3 is the light variant; nothing advertises prefer-dark to GTK without the gnome portal/target
+      # HACK: Stylix's GTK target picks adw-gtk3, the light variant, and relies on the
+      # GNOME portal/target to advertise prefer-dark, which this setup doesn't run.
+      # Remove when: Stylix's GTK target sets adw-gtk3-dark (or prefer-dark) itself for polarity = "dark".
       gtk.theme.name = lib.mkForce "adw-gtk3-dark";
-      # adw-gtk3 6.x hard-codes --accent-bg-color to blue instead of following @accent_bg_color
+      # HACK: adw-gtk3 6.x hard-codes --accent-bg-color to blue instead of following @accent_bg_color.
+      # Remove when: nixpkgs' adw-gtk3 (6.5 now) follows @accent_bg_color for --accent-bg-color.
       stylix.targets.gtk.extraCss = ''
         :root { --accent-bg-color: @accent_bg_color; --accent-fg-color: @accent_fg_color; }
       '';

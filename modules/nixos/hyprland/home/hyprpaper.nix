@@ -67,7 +67,10 @@ in
     };
   };
 
-  # Override the systemd service to explicitly pass the config file
+  # HACK: pass the config file explicitly; since the January 2026 update hyprpaper,
+  # as Home Manager's unit starts it, didn't load hypr/hyprpaper.conf on its own.
+  # Remove when: with this override removed, hyprpaper (0.8.5 now) shows the configured
+  # wallpaper and `hyprctl hyprpaper` works after login.
   systemd.user.services.hyprpaper = {
     Service = {
       ExecStart = pkgs.lib.mkForce "${pkgs.hyprpaper}/bin/hyprpaper --config ${config.xdg.configHome}/hypr/hyprpaper.conf";

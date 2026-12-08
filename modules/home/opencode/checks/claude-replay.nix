@@ -1,8 +1,12 @@
 { pkgs, opencode, filter }:
-# The claude-agent wrapper filters Claude's stdin to keep OpenCode from replaying
-# earlier tool images as user attachments (anomalyco/opencode#62085). Test the
-# filter, and fail once this OpenCode stops writing the replay text it matches,
-# so a change upstream can't silently turn the workaround off.
+# HACK: this check exists for the claude-agent wrapper's filter
+# (modules/home/claude), which keeps OpenCode from replaying earlier tool images
+# as user attachments. It tests the filter, and fails once this OpenCode stops
+# writing the replay text it matches, so a change upstream can't silently turn
+# the workaround off.
+# Upstream: anomalyco/opencode#62085, anomalyco/opencode#66755
+# Remove when: the filter in modules/home/claude goes (#66755, merged
+# 2026-11-27, is in 2.4.3+; confirm Claude no longer sees replayed images).
 pkgs.runCommand "claude-replay-filter"
 {
   nativeBuildInputs = [ pkgs.jq ];

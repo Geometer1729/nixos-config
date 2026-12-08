@@ -30,9 +30,11 @@ in
   # This is a diagnostic threshold, not a limit on the shutdown wait.
   boot.kernelParams = [
     "rcupdate.rcu_task_stall_timeout=15000"
-    # The RTL8761B USB dongle (0bda:a729) sometimes fails to wake from USB
+    # HACK: the RTL8761B USB dongle (0bda:a729) sometimes fails to wake from USB
     # autosuspend and hangs on the next HCI command (tx timeout + USB reset).
     # About 2 hangs/day before; none in the 9.6 days after disabling it.
+    # Remove when: the kernel's btusb disables autosuspend for 0bda:a729 itself (a
+    # quirk in drivers/bluetooth/btusb.c), or durin's Bluetooth dongle is replaced.
     "btusb.enable_autosuspend=0"
   ];
 

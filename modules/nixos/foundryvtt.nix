@@ -4,7 +4,7 @@ let
   pf1Max = pf1.compatibility.maximum or "999";
 in
 {
-  # The image is held on felddy's `13` tag because pf1 (the WOTLK world) refuses to load on v14.
+  # Fires when the Foundry v13 hold on pins.foundryvtt-image (its HACK in flake.nix) can go.
   warnings = lib.optional (lib.versionAtLeast pf1Max "14")
     "pf1 ${pf1.version} supports Foundry ${pf1Max}: change pins.foundryvtt-image in flake.nix to `# docker: release`, run flake-repin and update pf1 in Foundry";
 

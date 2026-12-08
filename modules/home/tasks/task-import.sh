@@ -58,10 +58,14 @@ trap 'rm -f "$config"' EXIT
 template=$(<"$BUGWARRIOR_CONFIG")
 printf '%s\n' "${template//@LINEAR_EMAIL@/"$email"}" >"$config"
 
-# A pull killed mid-run (a deploy, a reboot) leaves its lock, and the data
-# directory is persisted, so every later pull would fail. Clear the lock unless
-# its PID is a running bugwarrior; after a reboot the PID may belong to
-# something else, so check the command line, not just that the PID exists.
+# HACK: bugwarrior leaves its PID lockfile behind when a pull is killed
+# mid-run (a deploy, a reboot), and the data directory is persisted, so every
+# later pull would fail with "taskrc repository is currently locked". Clear the
+# lock unless its PID is a running bugwarrior.
+# Remove when: bugwarrior's pull ignores a lockfile whose PID is not a running bugwarrior.
+#
+# After a reboot the PID may belong to something else, so check the command
+# line, not just that the PID exists.
 lock="$(task _get rc.data.location)/bugwarrior.lockfile"
 if [ -e "$lock" ]; then
   pid=$(cat "$lock" 2>/dev/null) || pid=""
@@ -75,7 +79,9 @@ fi
 
 output=$(BUGWARRIORRC="$config" bugwarrior pull 2>&1) || status=$?
 printf '%s\n' "$output" >&2
-# A failed target only logs "Aborted [target]"; bugwarrior still exits 0.
+# HACK: a failed bugwarrior target only logs "Aborted [target]"; bugwarrior
+# pull still exits 0, so scan its output.
+# Remove when: bugwarrior pull exits non-zero when a target aborts.
 if grep -q '^ERROR:.*Aborted \[' <<<"$output"; then
   status=1
 fi

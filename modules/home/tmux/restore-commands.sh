@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Stand-in for tmux-resurrect's process restore, which types each saved
+
+# HACK: stand-in for tmux-resurrect's process restore, which types each saved
 # command into a new pane before its shell is ready; slow shell startup (a
 # cold direnv `use flake`) can swallow those keys. Instead, tag each restored
 # pane with its command and let zsh run it at the first prompt
-# (modules/home/zsh/tmuxRestore.zsh).
+# (modules/home/zsh/tmuxRestore.zsh, and @resurrect-processes 'false' in default.nix).
+# Remove when: tmux-resurrect waits for a pane's shell before sending its
+# command (nixpkgs tmuxPlugins.resurrect newer than 4.0.0-unstable-2022-05-01 with that change).
 #
 #   restore-commands pre   resurrect pre-restore-all hook
 #   restore-commands post  resurrect post-restore-all hook

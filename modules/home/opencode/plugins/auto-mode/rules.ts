@@ -1,6 +1,10 @@
-// The permission rules from modules/home/opencode/permissions.nix, as written:
-// their effect may be "auto", which Nix hands OpenCode as "ask". This copy
-// tells the plugin which of OpenCode's asks it may classify.
+// HACK: OpenCode knows no "auto" effect and its evaluate hook doesn't say which
+// rule made it ask, so the plugin keeps its own copy of the permission rules
+// from modules/home/opencode/permissions.nix, as written (their effect may be
+// "auto", which Nix hands OpenCode as "ask"), and re-implements OpenCode's
+// matching to tell which of OpenCode's asks it may classify.
+// Upstream: anomalyco/opencode#37564
+// Remove when: OpenCode accepts an "auto" effect, or its permission evaluate event names the rule that matched.
 
 export type Effect = "allow" | "ask" | "deny" | "auto"
 

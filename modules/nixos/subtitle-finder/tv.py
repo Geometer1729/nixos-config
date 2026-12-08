@@ -45,6 +45,10 @@ def config():
     return cfg
 
 
+# HACK: current LG firmware rejects the signed manifest aiowebostv ships, so pair with an
+# unsigned one (see the docstring).
+# Remove when: nixpkgs' aiowebostv (1.1.1 now) pairs with this TV using its own manifest;
+# the TV must then be re-paired and the key in subtitle-finder-tv replaced.
 class Client(WebOsClient):
     """Pairs with an unsigned manifest.
 

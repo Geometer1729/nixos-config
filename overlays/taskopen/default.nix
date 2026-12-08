@@ -1,19 +1,19 @@
 { flake, ... }:
 final: prev:
 {
-  # nixpkgs 26.11 marks taskopen 2.0.3 broken: it uses Nim's std/re, which needs
+  # HACK: nixpkgs 26.11 marks taskopen 2.0.3 broken: it uses Nim's std/re, which needs
   # pcre v1, and nixpkgs removed pcre. Upstream master replaced std/re with the
   # pure-Nim `regex` package (555e2716, May 2026) but hasn't tagged a release,
   # so build master from the `taskopen` flake input.
+  # Upstream: https://codeberg.org/jschlatow/taskopen/commit/555e27161057b38b5d30c1d9e2b0778d66b93622
+  # Remove when: nixpkgs' taskopen is newer than 2.0.3 and not broken (the warning
+  # below fires); then drop this overlay, the `taskopen` input and lock.json.
   #
   # lock.json pins the Nim dependencies by hand: regex (taskopen.nimble needs
   # >= 0.19.0) and unicodedb (regex's only dependency); nim_lk picked regex
   # 0.8.1 here. If master's `requires` change (the build fails with "cannot
   # open file"), add or bump entries: a tag's commit, and the sha256 from
   # `nix-prefetch-url --unpack <github archive url of that commit>`.
-  #
-  # Remove this overlay, the `taskopen` input and lock.json once nixpkgs'
-  # taskopen is newer than 2.0.3 and not broken; the warning below says when.
   taskopen =
     final.lib.warnIf (final.lib.versionOlder "2.0.3" prev.taskopen.version && !prev.taskopen.meta.broken)
       "nixpkgs taskopen is ${prev.taskopen.version}; drop overlays/taskopen and the taskopen flake input"

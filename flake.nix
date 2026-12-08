@@ -27,8 +27,13 @@
     stylix.inputs.nixpkgs.follows = "nixpkgs";
     stylix.inputs.flake-parts.follows = "flake-parts";
     stylix.inputs.nur.follows = "nur";
-    # tmux 3.8 theme colours (popups were tmux's grey); drop once upstream
-    # tinted-tmux has them and stylix's lock picks that up.
+    # HACK: upstream tinted-tmux doesn't set tmux 3.8's dark-theme-*/light-theme-* colours
+    # (popups and menus were tmux's opaque grey), so Stylix follows our fork's
+    # tmux-3.8-theme branch, which sets them from the scheme. The branch never moves, so
+    # nothing notices the merge; Taskwarrior task 85384432 tracks dropping it.
+    # Upstream: tinted-theming/tinted-tmux#32
+    # Remove when: tinted-theming/tinted-tmux#32 is merged and Stylix's release-26.11
+    # flake.lock pins a tinted-tmux rev containing it; then drop this input and the follows.
     tinted-tmux = {
       url = "github:Geometer1729/tinted-tmux/tmux-3.8-theme";
       flake = false;
@@ -47,8 +52,12 @@
     shuck.flake = false;
     claude-code.url = "github:sadjow/claude-code-nix";
     claude-code.inputs.nixpkgs.follows = "nixpkgs";
-    # Hex needs a newer rustc than stable has. Its glibc must not be older than
-    # the system's, or it finds no Vulkan adapter; unstable satisfies both.
+    # HACK: Hex follows nixpkgs-unstable because it needed a newer rustc than stable
+    # nixpkgs had. Its glibc must not be older than the system's, or it finds no Vulkan
+    # adapter; unstable satisfied both, and following nixpkgs would too.
+    # Remove when: Hex builds with `hex.inputs.nixpkgs.follows = "nixpkgs"` (our nixpkgs'
+    # rustc is new enough for it); then follow nixpkgs.
+    #
     # `production` carries every release; `dev` is ahead of it.
     hex.url = "github:anomalyco/hex/production";
     hex.inputs.nixpkgs.follows = "nixpkgs-unstable";
@@ -93,18 +102,28 @@
     linearis-npm.url = "file+https://registry.npmjs.org/linearis/2026.9.0-next.3";
     linearis-npm.flake = false;
 
-    # taskopen master: 2.0.3 needs pcre v1, which nixpkgs 26.11 removed (see overlays/taskopen).
+    # taskopen master: 2.0.3 needs pcre v1, which nixpkgs 26.11 removed. Part of the
+    # overlays/taskopen hack; its marker says when both go.
     taskopen.url = "git+https://codeberg.org/jschlatow/taskopen";
     taskopen.flake = false;
 
-    # PrismLauncher nightly for new auth system
+    # PrismLauncher nightly for its sign-in fixes; the marker on its overlay in
+    # modules/nixos/gaming/default.nix says when this input goes.
     prismlauncher.url = "github:PrismLauncher/PrismLauncher/develop";
     prismlauncher.inputs.nixpkgs.follows = "nixpkgs";
 
     # XLibre - X11 fork replacing Xorg
+
+    # HACK: track xlibre-overlay's dev-for-26.05 branch (the maintained one, same commit
+    # as main) on NixOS 26.11: its dev-26.11 branch last moved in Aug 2026 and lags it.
+    # Remove when: xlibre-overlay's dev-26.11 branch is at or ahead of dev-for-26.05;
+    # then switch the ref to it.
     xlibre-overlay.url = "git+https://codeberg.org/takagemacoed/xlibre-overlay?ref=dev-for-26.05";
-    # dev-for-26.05 is the maintained branch; dev-26.11 (Aug 2026) lags it.
-    #the follow breaks everything
+    # HACK: no nixpkgs follows: xlibre-overlay doesn't build against our nixpkgs ("the
+    # follow breaks everything"), so it keeps its own locked nixpkgs (nixos-26.05).
+    # Remove when: xlibre-overlay builds with the follows below uncommented (likely once
+    # the branch we track locks nixos-26.11).
+    #
     #xlibre-overlay.inputs.nixpkgs.follows = "nixpkgs";
     xlibre-overlay.inputs.flake-parts.follows = "flake-parts";
 
@@ -117,9 +136,15 @@
     // {
       # Pins with nothing to fetch, kept here beside the inputs. `flake-repin` moves them.
       pins = {
+        # HACK: held on Foundry v13 (`# docker: 13`) because the pf1 system, which the WOTLK
+        # world uses, refuses to load on v14.
+        # Upstream: https://gitlab.com/foundryvtt_pathfinder1e/foundryvtt-pathfinder1/-/work_items/5044
+        # Remove when: a pf1 release's system.json has compatibility.maximum >= 14
+        # (modules/nixos/foundryvtt.nix warns); then follow `# docker: release`, run
+        # flake-repin and update pf1 in Foundry.
+        #
         # A container image's digest is its pin; Docker Hub only publishes it in metadata that changes
-        # on every pull, so it can't be an input. Held on v13 until the pf1 system supports v14;
-        # modules/nixos/foundryvtt.nix warns once it does.
+        # on every pull, so it can't be an input.
         foundryvtt-image = "docker.io/felddy/foundryvtt@sha256:41d518782f2fabbec887413c56da8ef8175c22fb5a75fde45382661443a8ae6b"; # docker: 13
       };
     };

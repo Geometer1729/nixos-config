@@ -26,7 +26,19 @@ let
     version = "0";
     src = ./.;
 
-    npmDeps = pkgs.importNpmLock { npmRoot = ./.; };
+    # HACK: package.json's overrides lift cross-spawn to 7.1.2 and glob to
+    # 14.0.8 (Dependabot #73-75), because @opencode/util 2.4.5 pins the
+    # vulnerable cross-spawn 7.0.6 and glob 13.0.5 exactly. JSON has no
+    # comments, so this marker stands here.
+    # Upstream: anomalyco/opencode#68513
+    # Remove when: package-lock.json's node_modules/@opencode/util no longer depends on cross-spawn 7.0.6 or glob 13.0.5.
+    npmDeps =
+      let
+        util = (lib.importJSON ./package-lock.json).packages."node_modules/@opencode/util".dependencies or { };
+      in
+      lib.warnIf ((util."cross-spawn" or null) != "7.0.6" && (util.glob or null) != "13.0.5")
+        "@opencode/util no longer pins cross-spawn 7.0.6 or glob 13.0.5: drop the overrides in modules/home/opencode/plugins/package.json"
+        (pkgs.importNpmLock { npmRoot = ./.; });
     npmConfigHook = pkgs.importNpmLock.npmConfigHook;
     npmFlags = [ "--ignore-scripts" ];
     dontNpmBuild = true;

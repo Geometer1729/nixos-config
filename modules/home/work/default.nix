@@ -4,6 +4,10 @@
 , ...
 }:
 let
+  # HACK: nixpkgs has no linearis, so it is built here from its npm tarball
+  # (linearis-npm) and the source repository's lockfile, without devDependencies.
+  # Remove when: nixpkgs has a linearis package (pkgs ? linearis); then drop the
+  # linearis and linearis-npm inputs too.
   linearisSource = flake.inputs.linearis;
   linearisPackage = builtins.fromJSON (builtins.readFile "${linearisSource}/package.json");
   linearisLock = builtins.fromJSON (builtins.readFile "${linearisSource}/package-lock.json");
@@ -50,6 +54,9 @@ let
     };
 in
 {
+  warnings = pkgs.lib.optional (pkgs ? linearis)
+    "nixpkgs has linearis: use it in modules/home/work and drop the linearis and linearis-npm inputs";
+
   scripts.work = {
     directory = ./.;
     extras = [

@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# git's gpg.program: sign with whichever YubiKey is plugged in.
-# git calls `gpg --status-fd=2 -bsau <user.signingkey>`; when a card is present,
-# swap in the card's own signature key so the primary and backup both work.
+# HACK: given the primary key, gpg signs with its newest signing subkey even when that
+# subkey's YubiKey isn't the one plugged in, so swap in the inserted card's own key.
+# Remove when: `gpg -bsau <primary key>` signs with whichever YubiKey's subkey is
+# inserted, for both the primary and backup keys (gnupg 2.4.9 now).
+#
+# git's gpg.program: git calls `gpg --status-fd=2 -bsau <user.signingkey>`.
 
 args=("$@")
 

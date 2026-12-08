@@ -71,9 +71,10 @@ deliver() {
 
 paste() {
   local keys=()
-  # wtype numbers its keymap from evdev code 1 in order of first use. Releasing
-  # unused placeholders first puts V on KEY_V, so Hyprland's binds read it as V,
-  # as Hex's own paste does.
+  # HACK: wtype numbers its keymap from evdev code 1 in order of first use, so V
+  # lands on some other keycode; releasing unused placeholders first puts V on KEY_V,
+  # so Hyprland's binds read it as V, as Hex's own paste does.
+  # Remove when: nixpkgs' wtype (0.5 now) types each key on its own evdev keycode.
   for i in {0..45}; do
     keys+=(-p "$(printf 'U%04X' $((0x2460 + i)))")
   done
@@ -82,7 +83,9 @@ paste() {
   else
     keys+=(-M ctrl -k v -m ctrl)
   fi
-  # GTK 3 skips the final keycode when looking up shortcuts.
+  # HACK: GTK 3 skips the final keycode of wtype's keymap when looking up shortcuts,
+  # so end with a throwaway key.
+  # Remove when: Ctrl+V typed by wtype without the trailing VoidSymbol pastes in a GTK 3 app.
   keys+=(-p VoidSymbol)
   wtype "${keys[@]}"
 }

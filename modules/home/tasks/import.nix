@@ -3,10 +3,15 @@ let
   cfg = config.tasks.import;
   py = pkgs.python3Packages;
 
-  # nixpkgs builds taskw against Taskwarrior 2, so bugwarrior would write
-  # pending.data files that Taskwarrior 3 never reads.
+  # HACK: nixpkgs builds taskw against Taskwarrior 2, so bugwarrior would write
+  # pending.data files that Taskwarrior 3 never reads. overlays/vit.nix already
+  # routes taskwarrior2 to taskwarrior3, so this is redundant while that stays.
+  # Remove when: nixpkgs' python3Packages.taskw takes taskwarrior3 instead of taskwarrior2.
   taskw = (py.taskw.override { taskwarrior2 = config.programs.taskwarrior.package; }).overridePythonAttrs (old: {
-    # Bracket matching in descriptions fails; bugwarrior only filters on URLs.
+    # HACK: taskw's bracket-matching filter test fails against Taskwarrior 3;
+    # bugwarrior only filters on URLs.
+    # Remove when: taskw's test_filtering_brace passes against the
+    # Taskwarrior 3 nixpkgs ships (a taskw release newer than 2.0.0).
     disabledTests = (old.disabledTests or [ ]) ++ [ "test_filtering_brace" ];
   });
   bugwarrior = py.bugwarrior.override { inherit taskw; };
@@ -64,7 +69,11 @@ let
     # task is done, so the pull doesn't reopen it.
     slack_todos = {
       service = "slacktodos";
-      # A browser session (see slack-session-save); Slack has no API for To-dos.
+      # HACK: Slack has no public API for To-dos, so the slacktodos service
+      # (slack-todos/) reads them with the client's internal saved.list method,
+      # which needs a browser session copied out of the desktop app by
+      # slack-session-save; bot and OAuth tokens get not_allowed_token_type.
+      # Remove when: Slack's public Web API lists To-dos for an OAuth or bot token.
       token = "@oracle:eval:cat /run/secrets/slack_session_token";
       cookie = "@oracle:eval:cat /run/secrets/slack_session_cookie";
       # Older to-dos were reviewed by hand on 2026-12-03.

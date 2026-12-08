@@ -6,8 +6,11 @@
 # The TV's DNS doesn't resolve "narvi", so the app gets narvi's address at build time.
 # Installing uses the rooted TV's ares-cli device "tv": port 22, user root,
 # with ~/.ssh/id_ed25519 authorized on the TV. See ../README.md.
-# ares-cli copies its device list from the Nix store read-only; chmod u+w
+#
+# HACK: ares-cli copies its device list from the Nix store read-only; chmod u+w
 # ~/.webos/tv/novacom-devices.json before the first ares-setup-device.
+# Remove when: nixpkgs' ares-cli (3.2.6 now) leaves ~/.webos/tv/novacom-devices.json
+# writable, or ares-setup-device succeeds without the chmod (also in ../README.md).
 
 : "${SITE_HOST:?set SITE_HOST to the address the TV reaches narvi at}"
 

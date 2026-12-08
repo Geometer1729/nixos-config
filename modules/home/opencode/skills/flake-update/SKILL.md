@@ -77,8 +77,9 @@ commit range: there are no batches, and steps 2 and 3 change as follows.
 - For each other input in `ref-changes.json`, its subagent reads that
   release's notes (home-manager: `docs/release-notes/rl-XXXX.md` and
   `modules/misc/news/`) rather than the capped commit list.
-- Grep the configuration for comments waiting on the new release
-  (`rg '26\.11'` for 26.11) and resolve each workaround they mark.
+- Hacks waiting on the new release are found by step 4. Also grep for
+  unmarked comments waiting on it (`rg '26\.11'` for 26.11), resolve each
+  workaround they describe, and mark any that stays.
 - Leave every `stateVersion` alone.
 - Treat evaluation warnings from the step 6 build as findings: renamed and
   removed options surface there.
@@ -142,24 +143,43 @@ only under the artifact directory, never into `~/conf`.
 The unmatched scan is complete only when every unmatched commit belongs to a
 reviewed batch and every candidate has a relevance decision.
 
-## 4. Review Every Overlay
+## 4. Review Every Hack
 
-Use one `explore` subagent to review every file under `overlays/`, even when its
-input did not change. Give it the artifact directory and the shared nixpkgs
-repository path.
+Every workaround in the configuration is marked with a `HACK:` comment that
+names its upstream issue and a `Remove when:` condition (see "Hacks" in
+`AGENTS.md`). After the update, find the ones that can go:
 
-For each overlay:
+1. List them, with the upstream issue and PR states:
 
-- identify why it exists from its comments and overridden attributes;
-- compare it with the updated nixpkgs or upstream package definition;
-- decide whether to keep, refresh, or remove it;
-- pay particular attention to version pins, temporary overrides, and
-  compatibility patches.
+   ```bash
+   hacks --json > /home/bbrian/Code/flake-update-artifacts/update-MM-DD-YY/hacks.json
+   ```
 
-When an overlay remains necessary, make sure its comments state the reason and,
-when knowable, the condition for removal. Remove obsolete overlays and record
-the evidence in the report. The subagent returns one concise decision with
-evidence per overlay and no unrelated upstream details.
+   It exits 1 and names any marker without `Remove when:`; fix those markers.
+2. Collect the removal warnings from every host's updated configuration:
+
+   ```bash
+   for host in durin gimli narvi; do
+     nix eval ".#nixosConfigurations.$host.config.warnings" --json
+   done
+   ```
+
+   Warnings that `lib.warnIf` raises in overlays print to stderr during
+   evaluation instead; read them from the step 6 build output too.
+3. Split the hacks into batches of about 10 and give each batch to an `explore`
+   subagent with the artifact directory, the shared nixpkgs repository path
+   and the warnings. For each hack it reads the marker and the code, checks
+   the `Remove when:` condition against the updated inputs (package versions
+   in the new lock, the upstream issue or PR state from `hacks.json`, whether
+   a fix is released and packaged) and returns one line: remove (with
+   evidence), keep (why the condition still fails), or refresh (the hack or
+   its marker needs updating, e.g. an issue closed without a fix).
+4. Also review every file under `overlays/` the same way, even an overlay
+   without a marker, and mark any that lacks one.
+
+Remove every hack whose condition holds, or record in the report why it
+stays despite a firing warning. The review is complete when every hack and
+every warning has a decision in the report.
 
 Then do the stale-pin review: check every source the update cannot move (see
 "Pinning" in `AGENTS.md`) against its latest upstream release:
@@ -227,7 +247,12 @@ raw store-path lists as artifacts when needed; do not read complete closure
 listings into the parent context.
 
 After local checks pass, run `just deploy switch narvi gimli`. `durin` already
-runs the update from `just switch`. `deploy` exits 0 when a unit fails
+runs the update from `just switch`.
+<!-- HACK: deploy exits 0 on a failed unit because it passes nh
+--continue-on-activation-failure (nh sets the boot profile only after
+activation succeeds); see modules/home/system/deploy.sh.
+Remove when: deploy.sh no longer passes --continue-on-activation-failure. -->
+`deploy` exits 0 when a unit fails
 during activation (it still sets the boot profile), so read its output for
 `the following units failed` rather than relying on the exit status. Confirm
 that Narvi activated the expected system, then reboot it and
@@ -262,7 +287,7 @@ itself. Include:
 - all nixpkgs package changes affecting this configuration;
 - relevant unmatched NixOS module, library, security, and infrastructure
   changes;
-- the result for every local overlay: kept, updated, or removed;
+- the decision for every hack and overlay: kept, refreshed, or removed;
 - the stale-pin review decision for every pin;
 - every breaking marker and whether it applies here;
 - packages added to or removed from the closure;

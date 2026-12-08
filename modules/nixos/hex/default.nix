@@ -5,7 +5,7 @@
     imports = [ flake.inputs.hex.homeManagerModules.hex ];
     programs.hex = {
       enable = true;
-      # Patched to move meetings to the Trash across mounts (overlays/hex).
+      # Hex from its flake (overlays/hex), not nixpkgs' unrelated hex viewer.
       package = pkgs.hex;
       autostart = true;
       settings = {

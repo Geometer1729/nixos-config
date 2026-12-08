@@ -6,9 +6,13 @@ import { type Pending, rows, type Row, type SessionLike, truncate } from "./over
 
 type SessionInfo = Awaited<ReturnType<OpenCodeClient["session"]["get"]>>
 
-// Server plugins can't read the active-session, permission and form inventory
-// through their context, so use the documented authenticated client, as the
-// notifications plugin does. Only this process's own server is accepted.
+// HACK: server plugins can't read the active-session, permission and form
+// inventory through their context, so use the documented authenticated client,
+// as the notifications plugin does.
+// Remove when: the plugin context covers what the pilot uses client() for: listing sessions, active sessions,
+// pending permission requests, forms and MCP servers, prompting, interrupting and archiving sessions, and events.
+//
+// Only this process's own server is accepted.
 let shared: Promise<OpenCodeClient> | undefined
 
 /** This process is not the shared OpenCode service (e.g. `opencode run`), and never will be. */

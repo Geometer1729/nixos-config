@@ -104,9 +104,13 @@ let
           | .media_router.enable_media_router = false
           | .brave.enable_media_router_on_restart = false
           | .brave.containers.enabled = true
+          # HACK: Brave drops containers.list entries that fail to parse, so restore
+          # Work from its containers.used snapshot if it went missing.
+          # Remove when: Brave keeps the Work container in containers.list across
+          # restarts without this repair.
+          #
           # used is only a local snapshot cache; list is the registry Brave
-          # resolves containers against. Brave drops list entries that fail to
-          # parse, so restore Work from its snapshot if it went missing.
+          # resolves containers against.
           | .brave.containers.list = (
               (.brave.containers.list // []) as $list
               | $list + [ (.brave.containers.used // {})[]
@@ -275,8 +279,11 @@ in
   };
   home.sessionVariables.BROWSER = "${xdgOpen}/bin/brave-xdg-open";
 
-  # Home Manager assumes every programs.brave package uses Brave-Browser.
-  # Origin has a distinct data directory, so install its extensions explicitly.
+  # HACK: Home Manager assumed every programs.brave package uses Brave-Browser, but
+  # Origin has a distinct data directory, so its extensions are installed explicitly.
+  # Remove when: Home Manager's chromium module maps a brave-origin package to
+  # BraveSoftware/Brave-Origin (the locked release-26.11 does, via effectiveBrowser):
+  # move these to programs.brave.extensions and check the native messaging host.
   xdg.configFile = {
     "BraveSoftware/Brave-Origin/External Extensions/dbepggeogbaibhgnhhndojpepiihcmeb.json" =
       externalExtension; # Vimium

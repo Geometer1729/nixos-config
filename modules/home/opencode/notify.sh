@@ -9,8 +9,12 @@ if [[ "${1-}" == "--focus" ]]; then
   target=$(jq -e --argjson id "${2?Expected a notification ID}" 'select(.id == $id)' "$target_file")
   flock -u 9
   # An agent blocked in a browse handoff needs the browser tab, not its terminal.
-  # Hyprland's focus_on_activate follows the window browse raises. `browse show`
-  # (anomalyco/browse#254) fails when the handoff already ended; that falls through.
+  # Hyprland's focus_on_activate follows the window browse raises.
+  # HACK: `browse show` fails when the handoff already ended; that falls through
+  # to focusing the terminal.
+  # Upstream: anomalyco/browse#254
+  # Remove when: the deployed browse has the #254 fix (closed) and `browse show`
+  # raises a tab whose handoff ended.
   tab=$(jq -r '.tab // ""' <<<"$target")
   browse=$(jq -r '.browse // ""' <<<"$target")
   if [[ -n "$tab" && -n "$browse" ]] \

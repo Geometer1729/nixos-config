@@ -22,7 +22,9 @@
         ];
       }).config.scripts.health.packages;
 
-      shuck = pkgs.rustPlatform.buildRustPackage {
+      # HACK: nixpkgs has no shuck package, so build it from the shuck input.
+      # Remove when: nixpkgs has a shuck package (`pkgs ? shuck`); use it and drop the input.
+      shuck = lib.warnIf (pkgs ? shuck) "nixpkgs has shuck: use it in modules/flake-parts/devshell.nix and drop the shuck input" pkgs.rustPlatform.buildRustPackage {
         pname = "shuck";
         version = (fromTOML (builtins.readFile "${inputs.shuck}/Cargo.toml")).workspace.package.version;
         src = inputs.shuck;

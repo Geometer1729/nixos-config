@@ -68,8 +68,13 @@ in
   # nh diffs a --target-host deploy by running dix (>= 3.0.0) on that host.
   environment.systemPackages = [ pkgs.dix ];
 
-  # eMudhra intermediate keys were trivially weak (Mozilla bug 2083449); AAA was the Sectigo cross-sign path.
-  # NSS 3.131.1 dropped the other emSign roots, and cacert fails on blocklisting absent roots.
+  # HACK: distrust roots Mozilla still ships: eMudhra's intermediate keys were
+  # trivially weak, and Comodo AAA was the Sectigo cross-sign path.
+  # Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=2083449
+  # Remove when: nixpkgs' cacert no longer contains "emSign Root CA - G1" or
+  # "Comodo AAA Services root" (cacert then fails the build on blocklisting an absent root).
+  #
+  # NSS 3.131.1 dropped the other emSign roots, which were blocklisted here too.
   security.pki.caCertificateBlacklist = [
     "emSign Root CA - G1"
     "Comodo AAA Services root"

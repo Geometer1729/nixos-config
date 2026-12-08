@@ -1,39 +1,49 @@
 _:
 final: prev:
 {
-  # Route taskwarrior2 package arguments to taskwarrior3 for this task setup.
-  # Remove these remaps once nixpkgs wires VIT/tasklib to taskwarrior3.
+  # HACK: route taskwarrior2 package arguments to taskwarrior3 for this task setup:
+  # nixpkgs' vit and tasklib still take taskwarrior2.
+  # Remove when: nixpkgs' vit and python3Packages.tasklib no longer take a taskwarrior2
+  # argument (nor anything else installed here).
   taskwarrior2 = final.taskwarrior3;
 
-  # tasklib still expects taskwarrior2 in nixpkgs.
+  # HACK: nixpkgs' tasklib still takes taskwarrior2; give it taskwarrior3.
+  # Remove when: nixpkgs' python3Packages.tasklib no longer takes a taskwarrior2 argument.
   python3Packages = prev.python3Packages.override {
     overrides = _pythonSelf: pythonSuper: {
-      tasklib = pythonSuper.tasklib.override {
-        taskwarrior2 = final.taskwarrior3;
-      };
+      tasklib = final.lib.warnIf (!(final.lib.functionArgs pythonSuper.tasklib.override ? taskwarrior2))
+        "nixpkgs' tasklib no longer takes taskwarrior2: drop its override in overlays/vit.nix"
+        (pythonSuper.tasklib.override {
+          taskwarrior2 = final.taskwarrior3;
+        });
     };
   };
 
-  # nixpkgs' VIT package still takes taskwarrior2, and upstream search remains
-  # case-sensitive. Remove the patch once upstream or nixpkgs grows an
-  # equivalent case-insensitive search behavior.
-  vit = (prev.vit.override {
-    taskwarrior2 = final.taskwarrior3;
-  }).overrideAttrs (oldAttrs: {
-    patches = (oldAttrs.patches or [ ]) ++ [
-      (final.writeText "vit-case-insensitive-search.patch" ''
-        --- a/vit/application.py
-        +++ b/vit/application.py
-        @@ -538,7 +538,7 @@ class Application:
+  # HACK: nixpkgs' vit still takes taskwarrior2; give it taskwarrior3.
+  # Remove when: nixpkgs' vit no longer takes a taskwarrior2 argument.
+  vit = final.lib.warnIf (!(final.lib.functionArgs prev.vit.override ? taskwarrior2))
+    "nixpkgs' vit no longer takes taskwarrior2: drop its override in overlays/vit.nix"
+    ((prev.vit.override {
+      taskwarrior2 = final.taskwarrior3;
+    }).overrideAttrs (oldAttrs: {
+      # HACK: vit's search (/ and ?) is case-sensitive; patch in re.IGNORECASE.
+      # Upstream: vit-project/vit#208
+      # Remove when: vit-project/vit#208 is closed with case-insensitive search released
+      # in nixpkgs' vit (the patch then fails to apply or is redundant).
+      patches = (oldAttrs.patches or [ ]) ++ [
+        (final.writeText "vit-case-insensitive-search.patch" ''
+          --- a/vit/application.py
+          +++ b/vit/application.py
+          @@ -538,7 +538,7 @@ class Application:
 
-             def search_rows(self, term, start_index=0, reverse=False):
-                 escaped_term = re.escape(term)
-        -        search_regex = re.compile(escaped_term, re.MULTILINE)
-        +        search_regex = re.compile(escaped_term, re.MULTILINE | re.IGNORECASE)
-                 rows = self.table.rows
-                 current_index = start_index
-                 last_index = len(rows) - 1
-      '')
-    ];
-  });
+               def search_rows(self, term, start_index=0, reverse=False):
+                   escaped_term = re.escape(term)
+          -        search_regex = re.compile(escaped_term, re.MULTILINE)
+          +        search_regex = re.compile(escaped_term, re.MULTILINE | re.IGNORECASE)
+                   rows = self.table.rows
+                   current_index = start_index
+                   last_index = len(rows) - 1
+        '')
+      ];
+    }));
 }

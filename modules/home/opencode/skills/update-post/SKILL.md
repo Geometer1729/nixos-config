@@ -197,7 +197,11 @@ markers.
 When Brian asks for a draft, create it with `slack_send_message_draft` in
 `#fap` as a reply in the thread that holds his latest `#fap` post (the
 `thread_ts` in that post's permalink). Slack keeps one draft per thread, and
-the tool can't edit or delete it. If a draft already exists, the tool still
+the tool can't edit or delete it.
+<!-- HACK: Slack MCP's slack_send_message_draft answers "Draft created" without
+creating anything when the thread already has a draft.
+Remove when: slack_send_message_draft reports an error when a draft exists. -->
+If a draft already exists, the tool still
 answers "Draft created" but creates nothing; only a response with a
 `draft_id` means it worked. Before creating a replacement, ask Brian to delete
 the existing draft. Get the text right before creating one.

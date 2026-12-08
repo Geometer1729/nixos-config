@@ -1,8 +1,12 @@
-// The OpenCode phone apps' session delegator (Settings › Experimental › OpenCode
-// Session Delegator) steers each spoken request into a real session as a prompt
-// built from these bracketed sections. iOS says "[iPhone context]" where Android
-// says "[Phone context]". Reverse-engineered from opencode-android's
+// HACK: nothing marks a prompt as coming from the phone apps' session
+// delegator, so calls are recognized by the bracketed sections it builds each
+// prompt from, reverse-engineered from opencode-android's
 // VoiceSessionDelegator.formatPrompt; the apps don't document it.
+// Remove when: the phone apps mark delegator prompts (prompt metadata or a documented format).
+//
+// The delegator (Settings › Experimental › OpenCode Session Delegator) steers
+// each spoken request into a real session. iOS says "[iPhone context]" where
+// Android says "[Phone context]".
 const marker = /^\[(?:Voice delta|Voice call active|i?Phone context|Outcome check)\]/m
 
 export function isDelegation(text: string): boolean {

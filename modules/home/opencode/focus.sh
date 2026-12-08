@@ -1,6 +1,9 @@
 # Resolve the supplied pane, or the calling TUI's pane, to its terminal window.
-# OpenCode's wrapper puts nixpkgs' libstdc++ on LD_LIBRARY_PATH for its embedded
-# addons, and it is older than the one hyprctl is built against.
+# HACK: OpenCode's wrapper put nixpkgs' libstdc++ on LD_LIBRARY_PATH for its
+# embedded addons, and it is older than the one hyprctl is built against. Since
+# 621ff20 nix-ld loads OpenCode and hides that path from children (see the Bun
+# HACK in default.nix), so this is likely redundant.
+# Remove when: processes OpenCode spawns have no LD_LIBRARY_PATH (true on 2.4.5).
 unset LD_LIBRARY_PATH
 pane="${2:-${TMUX_PANE:?OpenCode notification focus requires tmux}}"
 session=$(tmux display-message -p -t "$pane" '#{session_name}')

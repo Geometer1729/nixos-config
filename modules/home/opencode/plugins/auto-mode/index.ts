@@ -9,13 +9,18 @@ import { parsePush, pushRisk, type Repository } from "./push.ts"
 import { AutoMode, type State } from "./rpc.ts"
 import { parseRules, verdict } from "./rules.ts"
 
-// Auto mode: OpenCode asks wherever permissions.nix says "auto" (Nix hands it
-// "ask"), and this plugin answers those asks itself. Edits inside the session's
-// directory are allowed, `git push` is judged by push.ts, and the rest goes to
-// a fast model that allows or asks (classify.ts), never denies. Explicit "ask"
-// rules still prompt, with their reason. Every decision is logged as JSONL for
-// opencode-auto-log. On by default; in plan sessions it allows only read-only
-// actions. /auto toggles it for a session and its subagents.
+// HACK: OpenCode has no auto permission mode, so this plugin adds one: OpenCode
+// asks wherever permissions.nix says "auto" (Nix hands it "ask"), and this
+// plugin answers those asks itself.
+// Upstream: anomalyco/opencode#37564
+// Remove when: an OpenCode release ships a classifier-backed auto permission mode (anomalyco/opencode#37564 closed as completed).
+//
+// Edits inside the session's directory are allowed, `git push` is judged by
+// push.ts, and the rest goes to a fast model that allows or asks
+// (classify.ts), never denies. Explicit "ask" rules still prompt, with their
+// reason. Every decision is logged as JSONL for opencode-auto-log. On by
+// default; in plan sessions it allows only read-only actions. /auto toggles it
+// for a session and its subagents.
 
 const report = (error: unknown) => console.error("OpenCode auto-mode:", error)
 
@@ -136,9 +141,10 @@ export default Plugin.define({
         .map((message) => message.text!)
     }
 
-    // The shell call asking, as the agent wrote it: the permission check only
-    // carries its split-up simple commands, not the pipes and $(…) between
-    // them, nor the directory it runs in.
+    // HACK: the permission check only carries a shell call's split-up simple
+    // commands, not the pipes and $(…) between them, nor the directory it runs
+    // in, so this reads the call as the agent wrote it from the session's messages.
+    // Remove when: OpenCode's permission evaluate event carries the shell call's command and workdir.
     const shellCallOf = async (sessionID: string, source: { messageID: string; id: string } | undefined) => {
       if (!source) return {}
       const messages = await ctx.session.context({ sessionID }) as unknown as readonly {

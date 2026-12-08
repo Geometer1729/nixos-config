@@ -10,9 +10,11 @@ in
     inputs.xlibre-overlay.nixosModules.overlay-all-xlibre-drivers
   ];
 
-  # Fix xvfb: nixpkgs' xvfb uses autoconf but xlibre-xserver uses meson,
-  # so xvfb fails to build from xlibre source. Reuse the Xvfb binary
-  # that xlibre-xserver already builds via -Dxvfb=true.
+  # HACK: nixpkgs' xvfb uses autoconf but xlibre-xserver uses meson, so xvfb fails
+  # to build from xlibre source; reuse the Xvfb binary xlibre-xserver already builds
+  # via -Dxvfb=true.
+  # Remove when: xlibre-overlay overrides xvfb itself (or its xvfb builds), or this
+  # module is dropped (workstation.nix doesn't import it).
   nixpkgs.overlays = [
     (_final: prev: {
       xvfb = prev.runCommand "xvfb-${prev.xorg-server.version}"

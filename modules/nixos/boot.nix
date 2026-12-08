@@ -56,8 +56,11 @@ in
 
   # Prevent services from waiting for network
   systemd.services = {
-    # Nixpkgs' reload command reads nonexistent /etc/dhcpcd.conf before sending
-    # SIGHUP; signal the daemon directly to perform the same rebind without noise.
+    # HACK: nixpkgs' reload command (`dhcpcd --rebind`) reads nonexistent
+    # /etc/dhcpcd.conf before sending SIGHUP; signal the daemon directly to perform
+    # the same rebind without the error.
+    # Remove when: nixpkgs' nixos/modules/services/networking/dhcpcd.nix ExecReload
+    # passes its generated config (or no longer reads /etc/dhcpcd.conf).
     dhcpcd.serviceConfig.ExecReload = lib.mkForce "${pkgs.coreutils}/bin/kill -HUP $MAINPID";
     NetworkManager-wait-online.enable = false;
     systemd-networkd-wait-online.enable = false;

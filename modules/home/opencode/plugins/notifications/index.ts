@@ -23,7 +23,9 @@ const report = (error: unknown) => console.error("OpenCode waiting notification:
 // path identifies a code generation. A symbol per evaluation restarted the
 // presence server on every boot, dropping every TUI for a second.
 const moduleID = import.meta.url
-// browse's relay has no events; poll it while an agent could be blocked in handoff().
+// HACK: browse's relay has no events, so poll it while an agent could be
+// blocked in handoff().
+// Remove when: browse notifies when a handoff starts or ends.
 const handoffPollMs = 3000
 
 interface Options {
@@ -67,8 +69,10 @@ async function run({ command, focusCommand, browseCommand, workDirectory, quietA
       const connected = AbortSignal.any([signal, connection.signal])
       let unmuteScheduled: number | undefined
       try {
-        // Server plugins expose events but not the complete session/form inventory.
-        // Use the documented authenticated client for those snapshot reads.
+        // HACK: server plugins get events but not the complete session,
+        // permission and form inventory, so the snapshot reads go through the
+        // documented authenticated client of the local service.
+        // Remove when: the plugin context can list sessions, active sessions, pending permission requests and forms.
         const endpoint = await Service.discover()
         if (!endpoint) throw new Error("Local OpenCode service is not ready")
         const headers = Service.headers({ url: endpoint.url, ...(endpoint.auth ? { auth: endpoint.auth } : {}) })

@@ -18,8 +18,11 @@
     Service = {
       Type = "exec";
       ExecStart = lib.getExe config.programs.hyprlock.package;
-      # hyprlock aborts on wl_display "invalid object" when outputs are
-      # recreated on resume (hyprwm/hyprlock#1064); relaunch to restore the lock.
+      # HACK: hyprlock aborts on wl_display "invalid object" when outputs are
+      # recreated on resume; relaunch to restore the lock (with
+      # misc.allow_session_lock_restore in hyprland.nix).
+      # Upstream: hyprwm/hyprlock#1064
+      # Remove when: hyprwm/hyprlock#1064 is fixed in nixpkgs' hyprlock (0.9.7 now).
       Restart = "on-failure";
       RestartSec = 1;
     };

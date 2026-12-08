@@ -19,9 +19,11 @@ hosts=("$@")
 [ "${#hosts[@]}" -gt 0 ] || hosts=(durin narvi gimli)
 
 flags=(--elevation-strategy passwordless)
-# nh runs `switch-to-configuration switch` before it sets the system profile
-# and bootloader, so a failed unit (exit 4) would leave the old generation
-# selected for the next boot. This flag makes nh warn and still set them.
+# HACK: nh runs `switch-to-configuration switch` before it sets the system
+# profile and bootloader, so a failed unit (exit 4) would leave the old
+# generation selected for the next boot. This flag makes nh warn and still set them.
+# Remove when: nh sets the system profile and bootloader before activating, as
+# nixos-rebuild does, so a failed unit no longer skips them.
 [ "$action" = switch ] && flags+=(--continue-on-activation-failure)
 
 for host in "${hosts[@]}"; do

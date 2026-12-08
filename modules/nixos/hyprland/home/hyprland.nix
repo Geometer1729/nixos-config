@@ -171,7 +171,10 @@ in
             force_default_wallpaper = -1;
             # Clicked notifications (Slack, Signal, Discord) ask to be focused this way.
             focus_on_activate = true;
-            # Lets a restarted hyprlock take over the lock after it crashes.
+            # HACK: lets the hyprlock.service restart (hyprlock.nix) take over the lock after
+            # hyprlock aborts on resume.
+            # Upstream: hyprwm/hyprlock#1064
+            # Remove when: hyprwm/hyprlock#1064 is fixed in nixpkgs' hyprlock (0.9.7 now).
             allow_session_lock_restore = true;
             #enable_swallow = true;
             #swallow_regex = ".*prismlauncher.*";
@@ -214,8 +217,9 @@ in
           # Page fullscreen requests (YouTube f) only tell Brave it is fullscreen.
           { match.class = "brave-origin"; sync_fullscreen = false; }
 
-          # blueman 2.4.6 (NixOS 26.11) reports class blueman-manager; older
-          # wrapped builds reported .blueman-manager-wrapped.
+          # HACK: older wrapped blueman builds reported class .blueman-manager-wrapped;
+          # blueman 2.4.6 (NixOS 26.11) reports blueman-manager.
+          # Remove when: every host's blueman is >= 2.4.6 (all run NixOS 26.11 now); match "blueman-manager".
           { match.class = "\\.?blueman-manager(-wrapped)?"; float = true; size = "monitor_w*0.5 monitor_h*0.5"; center = true; }
           { match.title = "^Wi-Fi picker$"; float = true; size = "monitor_w*0.6 monitor_h*0.65"; center = true; }
           { match.title = "float"; float = true; }
@@ -257,8 +261,10 @@ in
 
       # Keybindings - translating your XMonad bindings
       extraConfig = ''
-        -- hyprctl binds only lists Lua binds as references, so record each
-        -- action for Rofi's Keybinds mode to run by its description.
+        -- HACK: hyprctl binds only lists Lua binds as references, so record each
+        -- action for Rofi's Keybinds mode (rofi-keybinds.sh) to run by its description.
+        -- Remove when: `hyprctl binds -j` gives Lua binds a dispatcher and arg that
+        -- `hyprctl dispatch` can run (Hyprland 0.57.2 doesn't).
         keybind_actions = {}
         local function bind(keys, action, opts)
           hl.bind(keys, action, opts)
@@ -283,8 +289,11 @@ in
           (bind "${mod} + SHIFT + e" "Hold to dictate a new task" (exec "dictate start task"))
           # Release half of push-to-talk dictation. The script delivers the text
           # to where the press was, so focus can move on before it arrives.
-          # Transparent: when Alt comes up before E, Hyprland 0.57 shadows binds
-          # matching the still-held E, which would swallow this release.
+          #
+          # HACK: transparent, because when Alt comes up before E, Hyprland 0.57 shadows
+          # binds matching the still-held E, which would swallow this release.
+          # Remove when: without transparent, releasing Alt before E still fires this
+          # release bind on nixpkgs' Hyprland (0.57.2 now).
           (bindWith { release = true; transparent = true; } "${mod} + e" "Stop dictation and deliver text" (exec "dictate stop"))
           (bindWith { release = true; transparent = true; } "${mod} + SHIFT + e" "Stop dictation and deliver text" (exec "dictate stop"))
 

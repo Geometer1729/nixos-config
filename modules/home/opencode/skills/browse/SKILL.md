@@ -17,6 +17,10 @@ parameter name.
 
 - `handoff` takes `timeoutSeconds` (default 600). Give it 1800 when the user
   may be away. If it times out, start a new one.
+<!-- HACK: browse doesn't record which agent opened a tab or waits in a
+handoff, so the notifications plugin (plugins/notifications/browser.ts) finds
+the agent by the tab id or message in its running call's text.
+Remove when: `browse tabs` reports the client or session waiting in each handoff. -->
 - Write the `tab` in a `handoff` call as a literal (`tab: 1651470557` or
   `tab: "work-mail"`), and its `message` as a literal sentence. The desktop
   notification finds the waiting agent by either one in the running call.

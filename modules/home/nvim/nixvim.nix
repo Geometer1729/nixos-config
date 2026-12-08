@@ -1,5 +1,9 @@
 { pkgs, lib, nixpkgsSource ? null, pluginSources }:
 {
+  # HACK: silences nixvim's warning that its release differs from nixpkgs'.
+  # Remove when: the nixvim input follows the same release branch as nixpkgs
+  # (both nixos-26.11 now) and the check passes for the standalone nvim too
+  # (modules/flake-parts/neovim.nix).
   version.enableNixpkgsReleaseCheck = false;
   nixpkgs = lib.optionalAttrs (nixpkgsSource != null) {
     source = nixpkgsSource;
@@ -25,9 +29,12 @@
     curl # Required by nvim-treesitter for downloading parsers
     ripgrep # Required by telescope for live-grep
   ];
-  # neovim (nixpkgs>=2026-03-24) now uses luajit-env for require() resolution
-  # instead of runtimepath. Plugins that use require() across plugins need to
-  # be declared here so their Lua modules are findable.
+  # HACK: neovim (nixpkgs>=2026-03-24) uses luajit-env for require() resolution
+  # instead of runtimepath, and nixvim dropped plugins' Lua dependencies from
+  # it, so telescope could not find plenary; declare it here.
+  # Upstream: nix-community/nixvim#4224
+  # Remove when: the locked nixvim adds plugins' luaDependencies to the Lua env
+  # (nix-community/nixvim#4224, closed 2026-03-29) and nvim-config-check passes without this.
   extraLuaPackages = ps: with ps; [ plenary-nvim ];
   # taskwiki runs on the python3 provider
   extraPython3Packages = ps: with ps; [ tasklib six packaging ];

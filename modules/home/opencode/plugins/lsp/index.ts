@@ -1,3 +1,11 @@
+// HACK: OpenCode V2 accepts the `lsp` config but runs no language servers, so
+// this plugin runs the configured ones itself: the lsp tool, and diagnostics
+// appended to read, edit, patch and write results.
+// Upstream: anomalyco/opencode#38528
+// Remove when: an OpenCode release fixes anomalyco/opencode#38528 (V2 runs the configured lsp servers and reports their diagnostics after edits).
+//
+// The shell hooks in setup (workdir resolution and the direnv environment) are
+// not LSP: move them to another plugin before deleting this one.
 import { spawn } from "node:child_process"
 import type { ChildProcessWithoutNullStreams } from "node:child_process"
 import { readFile, readdir } from "node:fs/promises"

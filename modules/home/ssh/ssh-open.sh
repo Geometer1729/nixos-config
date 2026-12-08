@@ -36,8 +36,13 @@ if [[ -n $client && ${#forwards[@]} -gt 0 ]] &&
   echo "ssh-open: could not forward ${forwards[*]} to $client; the login redirect may fail" >&2
 fi
 
-# Tailscale SSH leaves XDG_RUNTIME_DIR unset. The real xdg-open is called by
-# path because the client's own shell also sees an SSH session.
+# HACK: Tailscale SSH leaves XDG_RUNTIME_DIR unset, so systemctl --user can't
+# reach the client's user manager; set it by hand.
+# Upstream: tailscale/tailscale#15155
+# Remove when: tailscale/tailscale#15155 is fixed in the tailscale every host runs.
+#
+# The real xdg-open is called by path because the client's own shell also sees
+# an SSH session.
 remote="export XDG_RUNTIME_DIR=/run/user/\$(id -u)
 systemctl --user show-environment | grep -qE '^(WAYLAND_)?DISPLAY=' &&
   systemd-run --user --collect --quiet /run/current-system/sw/bin/xdg-open $(printf '%q' "$url")"

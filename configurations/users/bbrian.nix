@@ -44,7 +44,11 @@ in
     work
   ]);
 
-  # Disable speech-dispatcher - comes as a dependency but not needed
+  # HACK: speech-dispatcher comes in as a dependency and its user units kept
+  # failing; nothing here uses it, so its units are emptied and NIXOS_SPEECH
+  # (also set for Discord in modules/nixos/hyprland/home) turns it off.
+  # Remove when: nothing installed pulls in speech-dispatcher, or its units
+  # start cleanly without this (check `systemctl --user --failed`).
   home.sessionVariables.NIXOS_SPEECH = "False";
   systemd.user.services.speech-dispatcher = lib.mkForce { };
   systemd.user.sockets.speech-dispatcher = lib.mkForce { };

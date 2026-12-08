@@ -124,6 +124,10 @@ export class Monitor {
     }
   }
 
+  // HACK: nothing reports whether a phone call is live, so a call counts as live
+  // while a phone's client MCP server (phoneServers) is connected, or, until one
+  // has been seen, for fallbackCallMs after the user's last words.
+  // Remove when: OpenCode or the phone apps expose whether a delegator call is live.
   private async live(api: OpenCodeClient, heardAt: number, signal: AbortSignal): Promise<boolean> {
     const locations = await api.debug.location.list({ signal })
     const lists = await Promise.all(locations.map((location) =>

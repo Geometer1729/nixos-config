@@ -66,9 +66,12 @@ case "${ROFI_RETV:-0}" in
         "$(jq -r '.description' <<< "$ROFI_INFO")"
       case "$kind" in
         bind)
-          # hyprctl binds lists Lua binds only by reference, so run the action
-          # the config recorded under this description. hyprctl exits 0 even
-          # when the dispatch fails, so check its reply.
+          # HACK: hyprctl binds lists Lua binds only by reference, so run the action
+          # the config recorded under this description (keybind_actions in hyprland.nix).
+          # Remove when: `hyprctl binds -j` gives Lua binds a dispatcher and arg that
+          # `hyprctl dispatch` can run (Hyprland 0.57.2 doesn't).
+          #
+          # hyprctl exits 0 even when the dispatch fails, so check its reply.
           description=$(jq -er '.description' <<< "$ROFI_INFO")
           result=$(hyprctl dispatch "keybind_actions[ [==[$description]==] ]" 2>&1) || true
           if [[ $result != ok ]]; then

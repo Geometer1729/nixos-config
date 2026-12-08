@@ -23,9 +23,12 @@
       # Its cargo check only reruns on save, which the plugin never sends, so
       # its errors went stale. Agents run cargo themselves.
       checkOnSave = false;
-      # Missing match arms. rust-analyzer analyses each workspace crate once,
-      # with cfg(test) on, so its dependents see #[cfg(test)] enum variants
-      # and get false errors. cargo still reports real ones.
+      # HACK: E0004 (missing match arms) is off: rust-analyzer analyses each
+      # workspace crate once, with cfg(test) on, so its dependents see
+      # #[cfg(test)] enum variants and get false errors. cargo still reports
+      # real ones.
+      # Remove when: rust-analyzer analyses a workspace dependency without its
+      # cfg(test) items (no false E0004 on a match over such an enum).
       diagnostics.disabled = [ "E0004" ];
     };
   };

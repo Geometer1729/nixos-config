@@ -1,3 +1,7 @@
+-- HACK: neovim did not detect flake.lock as JSON.
+-- Remove when: neovim's runtime/lua/vim/filetype.lua maps flake.lock to json.
+--
+-- neovim 0.12.6 already does.
 vim.api.nvim_create_autocmd({'BufNewFile','BufRead'},
   { pattern = 'flake.lock',
     callback = function ()

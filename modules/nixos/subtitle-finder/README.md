@@ -14,6 +14,8 @@ Its public key is authorized on the TV. The workstation persists `~/.webos`.
 To register another workstation, first authorize its public key on the TV,
 then use its local private-key filename:
 
+<!-- HACK: ares-cli copies its device list from the Nix store read-only, so ares-setup-device can't write it until it's made writable.
+Remove when: nixpkgs' ares-cli (3.2.6 now) leaves ~/.webos/tv/novacom-devices.json writable, or ares-setup-device succeeds without the chmod (here and in tvapp/subtitle-finder-tvapp.sh). -->
 ```sh
 ares-setup-device --list
 chmod u+w ~/.webos/tv/novacom-devices.json

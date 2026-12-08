@@ -22,8 +22,11 @@ let
 
     echo "systemd-user-state=$(${pkgs.systemd}/bin/systemctl --user is-system-running 2>&1 || true)"
 
-    # Failed or exited Hyprland attempts can leave user targets/services active,
-    # which makes the next start-hyprland attempt refuse or race user shutdown.
+    # HACK: failed or exited Hyprland attempts leave the Home Manager session targets
+    # and services active, which makes the next start-hyprland attempt refuse or race
+    # user shutdown.
+    # Remove when: after Hyprland exits or crashes, `systemctl --user is-active
+    # hyprland-session.target` is inactive and a new greetd login starts Hyprland without this stop.
     ${pkgs.systemd}/bin/systemctl --user stop \
       hyprland-session.target \
       graphical-session.target \
@@ -66,7 +69,11 @@ in
   # XDG portal for Hyprland
   xdg.portal = {
     enable = true;
-    # mkForce to override wayland-session.nix which adds xdg-desktop-portal-gtk (pulls in all of GNOME)
+    # HACK: mkForce drops xdg-desktop-portal-gtk, which nixpkgs' wayland-session.nix adds
+    # for every Hyprland (programs.hyprland can't pass enableGtkPortal = false) and which
+    # pulls in all of GNOME (gnome-health checks for it).
+    # Remove when: nixpkgs' programs.hyprland has an option to leave out the GTK portal, or
+    # stops importing wayland-session.nix with enableGtkPortal = true.
     extraPortals = lib.mkForce [
       pkgs.xdg-desktop-portal-hyprland
       pkgs.kdePackages.xdg-desktop-portal-kde
@@ -117,12 +124,16 @@ in
 
   # Environment variables for Hyprland
   environment.sessionVariables = {
-    # If your cursor becomes invisible
+    # HACK: wlroots' software-cursor switch, for a cursor that becomes invisible.
+    # Remove when: Hyprland no longer reads wlroots variables; it has used aquamarine and
+    # cursor:no_hardware_cursors instead since 0.42, so this is likely dead already.
     WLR_NO_HARDWARE_CURSORS = "1";
     # Hint electron apps to use wayland
     NIXOS_OZONE_WL = "1";
-    # The KDE settings portal provides no org.gnome.desktop.interface, so GTK
-    # falls back to light Adwaita instead of reading the stylix settings.ini
+    # HACK: the KDE settings portal provides no org.gnome.desktop.interface, so GTK 4
+    # falls back to light Adwaita instead of reading the stylix settings.ini.
+    # Remove when: with this unset, GTK 4 apps under the KDE portal follow the stylix
+    # theme (xdg-desktop-portal-kde serves org.gnome.desktop.interface).
     GDK_DEBUG = "no-portals";
   };
 }

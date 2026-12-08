@@ -1,6 +1,5 @@
 { flake, pkgs, config, osConfig, machine, lib, ... }:
-# OpenCode V2 is still incomplete, so this config intentionally contains temporary hacks.
-# Delete them in favor of equivalent native features as those land; they are not compatibility requirements.
+# OpenCode V2 gaps are worked around below, each with its own HACK comment.
 let
   inherit (flake) inputs;
   pluginBuild = import ./plugins/package.nix {
@@ -25,6 +24,27 @@ let
     runtimeInputs = with pkgs; [ coreutils hyprland jq procps tmux ];
     text = builtins.readFile ./focus.sh;
   };
+  # The markers below are outside installPhase: comments inside it are part of the
+  # build, and changing them restarts the OpenCode server on switch.
+  #
+  # HACK: the Bun binary is loaded by nix-ld, with its libraries in
+  # NIX_LD_LIBRARY_PATH (installPhase): Bun extracts native libraries at
+  # runtime, where a build-time rpath can't reach them, and adding an rpath to
+  # Bun's binary makes it segfault.
+  # Remove when: this npm build is replaced by nixpkgs' opencode (built from
+  # source), or Bun's compiled binaries run with an rpath added by patchelf.
+  #
+  # HACK: FORCE_HYPERLINK (installPhase's wrapper): OpenTUI disables OSC 8 links
+  # under tmux, so wrapped URLs only open their clicked row; tmux forwards them
+  # via the hyperlinks terminal feature (modules/home/tmux).
+  # Remove when: OpenTUI emits OSC 8 links under tmux without FORCE_HYPERLINK.
+  #
+  # HACK: NPM_CONFIG_FORCE (installPhase's wrapper): opencode-vim's broad peer
+  # ranges made OpenCode's npm install of it resolve a conflicting OpenTUI tree.
+  # plugins/package.nix now builds it and every plugin is registered by file://
+  # path, so OpenCode likely installs nothing from npm.
+  # Remove when: no plugin entry in opencode.json or cli.json is an npm package
+  # name (true now; drop it and check the vim plugin still loads).
   opencode = pkgs.stdenv.mkDerivation {
     pname = "opencode";
     version = npmVersion inputs.opencode-npm;
@@ -165,6 +185,10 @@ in
     directory = ./auto-mode;
     runtimeEnv.AUTO_MODE_LOG = autoModeLog;
   };
+  # HACK: part of the lsp plugin's stand-in for V2's missing language servers
+  # (its marker is in plugins/lsp/index.ts); servers come from lsp-servers.nix.
+  # Upstream: anomalyco/opencode#38528
+  # Remove when: the lsp plugin goes (V2 runs the configured servers itself).
   home.sessionVariables.OPENCODE_DISABLE_LSP_DOWNLOAD = "true";
   home.sessionVariables.OPENCODE_EXPERIMENTAL_LSP_TOOL = "true";
 
@@ -177,8 +201,11 @@ in
       + lib.optionalString machine.hasGui (builtins.readFile ./AGENTS-desktop.md);
   };
   stylix.targets.opencode.enable = true;
-  # Stylix's target also sets tui.theme, which OpenCode 2 ignores (home-manager
-  # warns); cli.json below selects the stylix theme instead.
+  # HACK: Stylix's target also sets the V1 tui.theme, which OpenCode 2 ignores
+  # (home-manager warns); cli.json below selects the stylix theme instead.
+  # Upstream: nix-community/stylix#2536
+  # Remove when: Stylix's opencode target sets the theme in cli.json instead of
+  # programs.opencode.tui (nix-community/stylix#2536 closes).
   programs.opencode.tui = lib.mkForce { };
 
   keyHelp.opencode = {
@@ -213,11 +240,14 @@ in
     };
   };
 
-  # A TUI settings change replaces the cli.json symlink with a regular file.
-  # linkGeneration would move that to cli.json.bkp before linking, and an
+  # HACK: a TUI settings change replaces the cli.json symlink with a regular
+  # file. linkGeneration would move that to cli.json.bkp before linking, and an
   # OpenCode reading in that gap finds no cli.json and writes one migrated from
-  # tui.json and kv.json, without plugins (2026-11-24). ln -T swaps it by rename,
-  # so linkGeneration only replaces a symlink.
+  # tui.json and kv.json, without plugins (2026-11-24). ln -T swaps it by
+  # rename, so linkGeneration only replaces a symlink.
+  # Upstream: anomalyco/opencode#45067
+  # Remove when: anomalyco/opencode#45067 is fixed in the deployed OpenCode
+  # (saving preferences leaves a symlinked cli.json a symlink).
   home.activation.opencodeCliJson = lib.hm.dag.entryBetween [ "linkGeneration" ] [ "writeBoundary" ] ''
     cli=${lib.escapeShellArg "${config.xdg.configHome}/opencode/cli.json"}
     if [[ -f "$cli" && ! -L "$cli" ]]; then
@@ -295,8 +325,11 @@ in
     "opencode/opencode.json".text = builtins.toJSON {
       "$schema" = "https://opencode.ai/config.json";
       autoupdate = false;
-      # A Console workspace sign-in (/connect → OpenCode) otherwise sets its own
-      # paid hosted search, which fails with HTTP 402 when the workspace has no credit.
+      # HACK: a Console workspace sign-in (/connect → OpenCode) otherwise sets its
+      # own paid hosted search, which fails with HTTP 402 when the workspace has no
+      # credit instead of falling back to another provider.
+      # Upstream: anomalyco/opencode#63487
+      # Remove when: anomalyco/opencode#63487 is fixed in the deployed OpenCode.
       websearch.provider = "exa";
       lsp = lspServers;
       references.conf = {
@@ -379,10 +412,14 @@ in
           ];
         };
       };
+      # HACK: plugins here and in cli.json are registered by their /nix/store path,
+      # never as Home Manager symlinks in the config directory: the loader caches
+      # canonical paths, so a retargeted symlink silently loses its registration
+      # after a generation change and reload. checks/reload.mjs enforces this.
+      # Upstream: anomalyco/opencode#53763
+      # Remove when: anomalyco/opencode#53763 is fixed in the deployed OpenCode.
       plugins = [
         {
-          # The loader caches canonical paths. Mutable Home Manager symlinks can
-          # silently lose registrations after a generation change and reload.
           package = "file://${plugins}/lsp";
           options.servers = lspServers;
         }
@@ -455,6 +492,11 @@ in
           options.synthesize = lib.getExe config.scripts.speech.packages.speak-synthesize;
           options.play = lib.getExe config.scripts.speech.packages.speak-play;
         }];
+      # HACK: gpt-6-astra is defined by hand because OpenCode's model list
+      # (models.dev) didn't have it when it was added (2026-09-08).
+      # Remove when: models.dev's openai provider lists gpt-6-astra with these
+      # variants (it lists the model as of 2026-12-08).
+      #
       # V2 model format (variants list, modelID, capabilities). Since 2.4.5 it
       # belongs under `providers`; the deprecated V1 `provider` skips it.
       providers = {

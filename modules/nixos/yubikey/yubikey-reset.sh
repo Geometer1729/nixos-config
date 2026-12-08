@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Reset yubikey when it's not detected by GPG/pcscd
-# This fixes issues when unplugging the yubikey without properly disconnecting
+# HACK: reset the YubiKey when GPG/pcscd stop detecting it, which happens after
+# unplugging it without properly disconnecting.
+# Remove when: gpg --card-status keeps working across unplugs without this script or
+# the scdaemon udev rule in system.nix.
 
 set -euo pipefail
 

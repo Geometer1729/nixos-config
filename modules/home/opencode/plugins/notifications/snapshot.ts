@@ -86,8 +86,11 @@ export async function confirmedSnapshot(
 ): Promise<Snapshot> {
   const first = await read()
   if (!first.permissions.length) return first
-  // Auto approvals briefly appear in the same pending inventory as human
-  // prompts. Confirm against a fresh snapshot; keep no waiting-session cache.
+  // HACK: auto approvals (the TUI's auto-accept answers asks client-side, after
+  // the server has listed them) briefly appear in the same pending inventory as
+  // human prompts. Confirm against a fresh snapshot; keep no waiting-session cache.
+  // Upstream: anomalyco/opencode#47545
+  // Remove when: anomalyco/opencode#47545 is fixed in the deployed OpenCode (auto-approved asks never show as pending).
   const identity = (permission: Snapshot["permissions"][number]) => JSON.stringify([permission.sessionID, permission.id])
   const candidates = new Set(first.permissions.map(identity))
   await sleep(1000, undefined, { signal })

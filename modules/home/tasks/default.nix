@@ -5,7 +5,12 @@
     package = pkgs.taskwarrior3;
     config = {
       urgency."inherit" = "on";
-      "news.version" = "3.4.1"; # I don't love this but it beats everything else I've tried
+      # HACK: `task news` records that the news was read by writing news.version
+      # into taskrc, which home-manager generates read-only, so every report nags
+      # "Please run 'task news'" unless it is pinned here. I don't love this but
+      # it beats everything else I've tried.
+      # Remove when: Taskwarrior records the read news version outside taskrc.
+      "news.version" = "3.4.1";
       search.case.sensitive = "no";
       uda.page = {
         type = "string";

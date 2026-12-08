@@ -62,12 +62,10 @@ o.updatetime=1000 -- write swap files more frequently (default 4000ms)
 -- indent settings
 o.ai=true
 o.si=true
--- This somewhat fixes an issue with comment indetations in nix
--- Without this comments are always the start of the line
--- With this they seem to be indented just one less?
--- it seems to be related to #define in C
--- I'm not sure what prevents this from being an issue in python or bash
--- It may be possible to fix this by finding a better nix plugin
+-- HACK: smartindent treats a line starting with # like a C #define and puts
+-- Nix comments at column 0; cindent with these cinkeys gets them nearly right.
+-- Remove when: Neovim's Nix indent (or a Nix indent plugin) indents comments
+-- correctly with smartindent on.
 vim.api.nvim_create_autocmd({'FileType'},
   { pattern = 'nix',
     callback = function ()

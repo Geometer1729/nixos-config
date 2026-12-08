@@ -8,7 +8,9 @@ in
   nixos-unified.sshTarget = "${config.mainUser}@${config.networking.hostName}";
   system.stateVersion = "25.05";
 
-  # Remove 90 second wait from rebuild ffs
+  # HACK: these services added a 90 second wait to every rebuild.
+  # Remove when: both default to false in nixpkgs (they do in 26.11; drop and
+  # check a rebuild doesn't wait).
   virtualisation.virtualbox.guest.enable = false;
   services.tcsd.enable = false;
 

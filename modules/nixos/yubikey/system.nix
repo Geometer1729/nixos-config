@@ -35,7 +35,10 @@
     # YubiKey permissions
     SUBSYSTEM=="usb", ATTR{idVendor}=="1050", ATTR{idProduct}=="0407", MODE="0660", GROUP="users"
 
-    # Kill scdaemon when YubiKey is removed to prevent exclusive lock issues
+    # HACK: kill scdaemon when the YubiKey is removed; it keeps its exclusive pcscd
+    # lock on the gone card and doesn't see the key when it's plugged back in.
+    # Remove when: with this rule removed, `gpg --card-status` works after unplugging and
+    # replugging the YubiKey (gnupg 2.4.9 now).
     ACTION=="remove", ENV{ID_VENDOR_ID}=="1050", ENV{ID_MODEL_ID}=="0407", RUN+="${pkgs.gnupg}/bin/gpgconf --kill scdaemon"
   '';
 }

@@ -36,9 +36,11 @@ export default Plugin.define({
       })
     })
 
-    // OpenCode 2.4.1's permission prompt shows only the command, not the
-    // request's message, so the risk auto mode names goes in a toast. For a
+    // HACK: OpenCode's permission prompt (2.4.1 on) shows only the command, not
+    // the request's message, so the risk auto mode names goes in a toast. For a
     // session that isn't open, the toast offers to open it.
+    // Upstream: anomalyco/opencode#67437
+    // Remove when: the deployed OpenCode includes a fix for anomalyco/opencode#67437 (the prompt shows the message the evaluate hook set).
     const unsubscribeAsked = context.data.on("permission.asked", ({ data }) => {
       const { message, sessionID } = data as { message?: string; sessionID: string }
       if (!message) return

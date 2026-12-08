@@ -3,9 +3,13 @@ let
   resurrect = pkgs.tmuxPlugins.resurrect;
   appScratchpadPattern = lib.concatMapStringsSep "|" (scratchpad: scratchpad.name)
     (lib.filter (scratchpad: scratchpad.name != "sp") (import ../../nixos/hyprland/home/scratchpads.nix));
+  # HACK: tmux-resurrect restores direct-exec app scratchpads (panes whose
+  # process is the app, not a shell) as empty shells. Exclude them so
+  # scratchPad launches their apps fresh after reboot.
+  # Remove when: tmux-resurrect restores a pane started with a command by
+  # running that command (nixpkgs tmuxPlugins.resurrect newer than
+  # 4.0.0-unstable-2022-05-01 with that change).
   filterScratchpads = pkgs.writeShellScript "tmux-filter-scratchpads" ''
-    # Work around tmux-resurrect restoring direct-exec app scratchpads as empty
-    # shells. Exclude them so scratchPad launches their apps fresh after reboot.
     ${pkgs.gnused}/bin/sed -i -E \
       -e '/^(pane|window)\t(${appScratchpadPattern})\t/d' \
       -e '/^(state|grouped_session)\t/ { /\t(${appScratchpadPattern})(\t|$)/d; }' \
@@ -98,8 +102,11 @@ in
         {
           plugin = continuum;
           extraConfig = ''
-            # Autosave uses a systemd timer because continuum stops saving when
-            # the status line below is hidden for one-window sessions.
+            # HACK: continuum saves from a status-right hook, so it stops saving
+            # when the status line below is hidden for one-window sessions;
+            # autosave uses the save-tmux systemd timer instead.
+            # Upstream: tmux-plugins/tmux-continuum#99
+            # Remove when: tmux-plugins/tmux-continuum#99 is fixed in nixpkgs' tmuxPlugins.continuum.
             set -g @continuum-save-interval '0'
             set -g @continuum-restore 'on'
           '';

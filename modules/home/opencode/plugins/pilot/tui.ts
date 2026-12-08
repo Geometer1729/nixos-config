@@ -34,8 +34,10 @@ export default Plugin.define({
       jsx("text", { fg, wrapMode: "none", ...extra, children: content })
     const total = (groups: GroupTasks[], kind: "inFlight" | "startable") =>
       groups.reduce((sum, each) => sum + each[kind].count, 0)
-    // OpenTUI's truncate cuts the middle out, but a task is known by how its
-    // name starts, so wrap it to the section's measured width and cut the end.
+    // HACK: OpenTUI's truncate cuts the middle out, but a task is known by how
+    // its name starts, so wrap it to the section's measured width and cut the
+    // end (wrapName in tasks.ts).
+    // Remove when: @opentui/core text can truncate at the end (0.8.4 has only a boolean truncate).
     const [width, setWidth] = createSignal(0)
     const bullet = (name: string) => jsx("box", {
       flexDirection: "row",

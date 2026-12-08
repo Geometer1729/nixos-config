@@ -26,6 +26,16 @@ Nothing may silently go stale: `nix flake update` must either move every externa
 - Pin container images by digest in flake.nix's `pins` output, with a trailing `# docker: <tag>` comment that `flake-repin` moves the digest to (like `pins.foundryvtt-image`); a bare tag is pulled once and never again. Docker Hub's tag metadata changes on every pull, so it can't be an input.
 - Whatever still can't move with the flake (in-repo lockfiles) is covered by the flake-update skill's stale-pin review.
 
+## Hacks
+
+A hack is anything that works around a bug, missing feature or limitation in something external (nixpkgs, an upstream program, OpenCode, a NixOS or home-manager module, firmware) and should go once that changes. Nothing may wait silently for its removal either.
+
+- Mark each hack with one comment block directly above it, in the file's comment syntax (an HTML comment in Markdown). Its first line starts with `HACK:` and says what it works around and why; then a line starting `Upstream:` with the issue or PR (`owner/repo#N` or a URL) when one exists; then a line starting `Remove when:` with a checkable condition (a version, a release, an issue closing), never "eventually".
+- A field runs until the next field, an empty comment line or the block's end; put further detail after an empty comment line.
+- One marker per hack; don't cover several with one comment.
+- When Nix can evaluate the condition (a package version, `lib.trivial.release`, a flake input's contents), also add a warning that fires once the hack can go: a `warnings` entry in the module, or `lib.warnIf` in an overlay (see `overlays/taskopen`). Warnings only, never assertions: a hack that has become removable must not block an update.
+- `hacks` lists every marker with its condition and the state of its upstream issues; `hacks --check` fails on a marker without `Remove when:`. The flake-update skill reviews every hack on each update.
+
 ## Testing
 
 - If you create a new file that must be visible to flakes, `git add` it before any build.

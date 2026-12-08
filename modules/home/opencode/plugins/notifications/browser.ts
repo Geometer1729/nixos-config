@@ -70,12 +70,12 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
 
-/**
- * browse doesn't record which agent opened a tab, so a handoff belongs to the active
- * session whose running browse call names its tab: as the `tab` argument of a direct
- * call, as `tab: <id>` in Code Mode's script, or as `--tab <id>` on the CLI. A call that
- * opened the tab itself (`execute` without `tab`) is found by the handoff's message.
- */
+// HACK: browse doesn't record which agent opened a tab, so a handoff belongs to
+// the active session whose running browse call names its tab: as the `tab`
+// argument of a direct call, as `tab: <id>` in Code Mode's script, or as
+// `--tab <id>` on the CLI. A call that opened the tab itself (`execute` without
+// `tab`) is found by the handoff's message.
+// Remove when: `browse tabs` reports the OpenCode session that is waiting on each handoff.
 export function attribute(
   pending: readonly PendingHandoff[],
   running: ReadonlyMap<string, readonly RunningTool[]>,
