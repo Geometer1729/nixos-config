@@ -236,12 +236,6 @@ let
     '';
   };
 
-  externalExtension = {
-    force = true;
-    text = builtins.toJSON {
-      external_update_url = "https://clients2.google.com/service/update2/crx";
-    };
-  };
   browserpassNative = pkgs.writeShellApplication {
     name = "browserpass-native";
     text = ''
@@ -263,6 +257,12 @@ in
   programs.brave = {
     enable = true;
     package = brave;
+    extensions = [
+      { id = "dbepggeogbaibhgnhhndojpepiihcmeb"; } # Vimium
+      { id = "nffaoalbilbmmfgbnbgppjihopabppdk"; } # Video Speed Controller
+      { id = "naepdomgkenhinolocfifgehidddafch"; } # Browserpass
+      { id = "mfnicocicmmlkpjnaffgihfjhdgjkdjg"; } # browse, for the agent MCP server in opencode
+    ];
   };
 
   home.packages = [ pkgs.browserpass restoreSession workspaceWindow xdgOpen placeWorkspaceWindows ];
@@ -279,23 +279,10 @@ in
   };
   home.sessionVariables.BROWSER = "${xdgOpen}/bin/brave-xdg-open";
 
-  # HACK: Home Manager assumed every programs.brave package uses Brave-Browser, but
-  # Origin has a distinct data directory, so its extensions are installed explicitly.
-  # Remove when: Home Manager's chromium module maps a brave-origin package to
-  # BraveSoftware/Brave-Origin (the locked release-26.11 does, via effectiveBrowser):
-  # move these to programs.brave.extensions and check the native messaging host.
-  xdg.configFile = {
-    "BraveSoftware/Brave-Origin/External Extensions/dbepggeogbaibhgnhhndojpepiihcmeb.json" =
-      externalExtension; # Vimium
-    "BraveSoftware/Brave-Origin/External Extensions/nffaoalbilbmmfgbnbgppjihopabppdk.json" =
-      externalExtension; # Video Speed Controller
-    "BraveSoftware/Brave-Origin/External Extensions/naepdomgkenhinolocfifgehidddafch.json" =
-      externalExtension; # Browserpass
-    "BraveSoftware/Brave-Origin/External Extensions/mfnicocicmmlkpjnaffgihfjhdgjkdjg.json" =
-      externalExtension; # browse, for the agent MCP server in opencode
-    "BraveSoftware/Brave-Origin/NativeMessagingHosts/com.github.browserpass.native.json".source =
-      browserpassManifest;
-  };
+  # browserpass-native gets the password store and GUI pinentry from a wrapper,
+  # which programs.brave.nativeMessagingHosts can't express.
+  xdg.configFile."BraveSoftware/Brave-Origin/NativeMessagingHosts/com.github.browserpass.native.json".source =
+    browserpassManifest;
 
   xdg.mimeApps = {
     enable = true;
