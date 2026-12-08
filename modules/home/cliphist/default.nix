@@ -20,7 +20,8 @@ in
 
   # HACK: home-manager's cliphist service watches every clipboard type even with
   # allowImages, so it overlaps the cliphist-images watcher; restrict it to text.
-  # Upstream: nix-community/home-manager#7898
+  # Upstream: nix-community/home-manager#7898 (closed in 2025 with the module
+  # unchanged as of release-26.11)
   # Remove when: home-manager's modules/services/cliphist.nix passes --type text
   # to the main watcher when allowImages is set.
   systemd.user.services.cliphist.Service.ExecStart = lib.mkForce
