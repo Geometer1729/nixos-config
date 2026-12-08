@@ -31,7 +31,7 @@ export interface TaskRecord {
   description: string
   project?: string
   tags?: string[]
-  /** Set on the daily and weekly routine tasks task-dailies creates; never reported. */
+  /** Set on the routine tasks task-dailies creates; never reported. */
   routine?: string
   /** Linked sessions, space-separated `<host>:<session ID>`. */
   opencode?: string

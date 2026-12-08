@@ -230,7 +230,7 @@ under Re-examine.
 A `[Task update]` message is not from Brian: the pilot plugin sends it to the
 most recently used pilot session when Taskwarrior tasks were completed or
 deleted, or new ones appeared (by anyone: Brian, an agent, or the import, via
-`task sync`). Routine tasks from `recur.md` (daily and weekly) are left out.
+`task sync`). Routine tasks from `recur.md` are left out.
 Each task comes with its UUID, project or Linear ID, and, for closed ones,
 whether it was completed or deleted and its linked sessions
 (`<host>:<session ID>`), and, for new ones, its tags or "inbox". Handle it

@@ -3,7 +3,7 @@ let
   cfg = config.tasks.dailies;
 in
 {
-  options.tasks.dailies.enable = lib.mkEnableOption "creating daily and weekly tasks from the wiki's recur.md";
+  options.tasks.dailies.enable = lib.mkEnableOption "creating routine tasks on the calendar rules in the wiki's recur.md";
 
   config = lib.mkMerge [
     {

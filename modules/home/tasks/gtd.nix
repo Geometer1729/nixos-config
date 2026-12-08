@@ -59,7 +59,7 @@ let
     idle = {
       description = "Home tasks away from the computer, for while agents work";
       columns = [ "id" "entry.age" "estimate" "project" "description.count" "urgency" ];
-      filter = "status:pending +next +@home -@computer -agent -daily -waiting -BLOCKED";
+      filter = "status:pending +next +@home -@computer -agent -routine -waiting -BLOCKED";
       sort = "urgency-,entry+";
     };
     inbox = {
