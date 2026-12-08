@@ -21,12 +21,13 @@ switch:
   #!/usr/bin/env bash
   set -euo pipefail
   # HACK: this recipe re-implements `nh os switch` (build, set the system profile, then
-  # activate in a transient unit) because nh before 4.5.0 ran switch-to-configuration
-  # under the caller, so restarting OpenCode or sshd killed it midway. nh 4.5.0 runs it
-  # in a transient unit itself on systemd >= 261.
-  # Remove when: every host has nh >= 4.5.0 and systemd >= 261; then make this
-  # `nh os switch --continue-on-activation-failure` (see deploy.sh's marker for why the
-  # flag) and drop AGENTS.md's "Don't run nh os switch" rule.
+  # activate in a transient unit). nh 4.5 activates in a transient unit too, but sets
+  # the profile and bootloader afterwards from its own process: a switch that restarts
+  # OpenCode or sshd kills that process, so the new generation never becomes the boot
+  # default.
+  # Remove when: nh sets the system profile and bootloader before activating (as
+  # deploy.sh's marker also waits for); then make this `nh os switch` and drop
+  # AGENTS.md's "Don't run nh os switch" rule.
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   nh os build "{{flake}}" --out-link "$tmp/system"
