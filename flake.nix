@@ -52,15 +52,10 @@
     shuck.flake = false;
     claude-code.url = "github:sadjow/claude-code-nix";
     claude-code.inputs.nixpkgs.follows = "nixpkgs";
-    # HACK: Hex follows nixpkgs-unstable because it needed a newer rustc than stable
-    # nixpkgs had. Its glibc must not be older than the system's, or it finds no Vulkan
-    # adapter; unstable satisfied both, and following nixpkgs would too.
-    # Remove when: Hex builds with `hex.inputs.nixpkgs.follows = "nixpkgs"` (our nixpkgs'
-    # rustc is new enough for it); then follow nixpkgs.
-    #
-    # `production` carries every release; `dev` is ahead of it.
+    # `production` carries every release; `dev` is ahead of it. Hex's glibc must not be
+    # older than the system's, or it finds no Vulkan adapter, so it follows nixpkgs.
     hex.url = "github:anomalyco/hex/production";
-    hex.inputs.nixpkgs.follows = "nixpkgs-unstable";
+    hex.inputs.nixpkgs.follows = "nixpkgs";
     hex.inputs.home-manager.follows = "home-manager";
 
     # Custom source pins used by local modules.
