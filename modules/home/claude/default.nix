@@ -7,14 +7,6 @@ in
     directory = ./.;
     extras = with pkgs; [ libnotify tmux ]
       ++ lib.optionals machine.hasGui [ hyprland xdotool ];
-    # HACK: claude-agent (claude-agent.sh) filters Claude's stdin because OpenCode's
-    # Claude Agent session replays send earlier tool images as if the user pasted
-    # them; lib/strip-replayed-tool-media.jq swaps them for a note. The marker is
-    # here because comments in the script are part of OpenCode's build.
-    # Upstream: anomalyco/opencode#62085
-    # Remove when: every host runs OpenCode >= 2.4.3 (fixed by anomalyco/opencode#66755);
-    # then drop the wrapper, this override, the jq file and checks/claude-replay.nix.
-    overrides.claude-agent.runtimeEnv.CLAUDE = lib.getExe config.programs.claude-code.package;
   };
 
   # Use home-manager's official Claude Code module

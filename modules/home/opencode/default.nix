@@ -76,7 +76,7 @@ let
         --set DIRENV_NO_TMUX_RENAME true \
         --set OPENCODE_DISABLE_AUTOUPDATE true \
         --set FORCE_HYPERLINK 1 \
-        --set OPENCODE_CLAUDE_PATH ${lib.getExe config.scripts.claude.packages.claude-agent} \
+        --set OPENCODE_CLAUDE_PATH ${lib.getExe config.programs.claude-code.package} \
         --set PINENTRY_USER_DATA ${if machine.hasGui then "gui" else "curses"}
 
       runHook postInstall
@@ -157,10 +157,6 @@ in
   home.checks = [
     pluginBuild.check
     (import ./checks/load.nix { inherit lib pkgs; home = config; plugins = pluginBuild; })
-    (import ./checks/claude-replay.nix {
-      inherit pkgs opencode;
-      filter = ../claude/lib/strip-replayed-tool-media.jq;
-    })
   ];
 
   # programs.opencode installs OpenCode itself.
