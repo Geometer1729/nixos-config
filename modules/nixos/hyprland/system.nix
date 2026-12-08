@@ -124,10 +124,6 @@ in
 
   # Environment variables for Hyprland
   environment.sessionVariables = {
-    # HACK: wlroots' software-cursor switch, for a cursor that becomes invisible.
-    # Remove when: Hyprland no longer reads wlroots variables; it has used aquamarine and
-    # cursor:no_hardware_cursors instead since 0.42, so this is likely dead already.
-    WLR_NO_HARDWARE_CURSORS = "1";
     # Hint electron apps to use wayland
     NIXOS_OZONE_WL = "1";
     # HACK: the KDE settings portal provides no org.gnome.desktop.interface, so GTK 4
