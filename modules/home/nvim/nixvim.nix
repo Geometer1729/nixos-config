@@ -29,13 +29,6 @@
     curl # Required by nvim-treesitter for downloading parsers
     ripgrep # Required by telescope for live-grep
   ];
-  # HACK: neovim (nixpkgs>=2026-03-24) uses luajit-env for require() resolution
-  # instead of runtimepath, and nixvim dropped plugins' Lua dependencies from
-  # it, so telescope could not find plenary; declare it here.
-  # Upstream: nix-community/nixvim#4224
-  # Remove when: the locked nixvim adds plugins' luaDependencies to the Lua env
-  # (nix-community/nixvim#4224, closed 2026-03-29) and nvim-config-check passes without this.
-  extraLuaPackages = ps: with ps; [ plenary-nvim ];
   # taskwiki runs on the python3 provider
   extraPython3Packages = ps: with ps; [ tasklib six packaging ];
   extraConfigLua =
