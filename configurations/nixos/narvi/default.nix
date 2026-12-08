@@ -55,13 +55,22 @@ in
     locations."/".tryFiles = "$uri $uri/ =404";
   };
 
-  home-manager.users.${config.mainUser} = {
+  home-manager.users.${config.mainUser} = hm: {
     # Keep management tools without enabling workstation hardware authentication.
     imports = [ ../../../modules/nixos/yubikey/home.nix ];
     home.sessionVariables.NH_FLAKE = lib.mkForce "github:Geometer1729/nixos-config";
     programs.git.signing.signByDefault = lib.mkForce false;
     tasks.dailies.enable = true;
     tasks.import.enable = true;
+    programs.opencode.context = lib.mkAfter (builtins.readFile ./AGENTS.md);
+    # Agents here read and fix the config in ~/conf (persisted). The clone is anonymous,
+    # so it can't push: narvi's commits would be unsigned (see ./AGENTS.md).
+    home.activation.cloneConf = hm.lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      if [[ ! -e "$HOME/conf/.git" ]]; then
+        run ${pkgs.git}/bin/git clone https://github.com/Geometer1729/nixos-config.git "$HOME/conf" \
+          || echo "cloneConf: could not clone the config into ~/conf; it will retry next activation" >&2
+      fi
+    '';
     # These folders are backup targets on this host.
     services.syncthing.settings.folders = lib.genAttrs [ "documents" "pictures" "memes" ]
       (_: { type = "receiveonly"; });

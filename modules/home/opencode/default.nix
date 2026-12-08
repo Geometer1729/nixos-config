@@ -171,6 +171,10 @@ in
   programs.opencode = {
     enable = true;
     package = opencode;
+    # Written to AGENTS.md. Desktop-only tools get their instructions only where they
+    # exist; a machine adds its own notes with mkAfter (configurations/nixos/narvi).
+    context = builtins.readFile ./AGENTS.md
+      + lib.optionalString machine.hasGui (builtins.readFile ./AGENTS-desktop.md);
   };
   stylix.targets.opencode.enable = true;
   # Stylix's target also sets tui.theme, which OpenCode 2 ignores (home-manager
@@ -223,7 +227,6 @@ in
   '';
 
   xdg.configFile = {
-    "opencode/AGENTS.md".source = ./AGENTS.md;
     "opencode/cli.json" = {
       force = true;
       text = builtins.toJSON {

@@ -8,7 +8,7 @@ Don't use `nix-shell -p`: it runs the `shellHook` direnv exported, so a hook fro
 
 Don't clean up `/tmp`, not even your own scratch files. Reboots wipe it, and other agents and tools keep live state there.
 
-gh and linearis are usefull clis, for slack you have an mcp server.
+gh is a usefull cli.
 
 Do not be afraid to raise limitations or possible mistakes I missed.
 If you need to fundamentally change the plan from what I said tell me why.
@@ -17,15 +17,7 @@ Questions are usually not rhetorical.
 "What's wrong with x?" does not mean fix x.
 
 Sometimes the best solution is to ask me to solve something.
-If the commit sign fails maybe I need to plug in the yubikey.
 If the gcloud token is stale just run `gcloud auth login` and ask me to approve it.
-
-When a command would open a browser page for me (`gcloud auth login`, `gh auth login --web`, other OAuth or device-code logins), don't let it launch the browser.
-Open the page yourself with browse and `handoff` the tab, so my notification points at it and you can see what the page says; the browse skill's "CLI logins" section has the steps.
-
-When I say "let me know", notify me with `notify-send --expire-time=300000` when the requested work or wait is complete.
-
-Use the speak tool whenever you hand control back to me with finished work, a question, or a blocker. Try to really condense the important points.
 
 Value your dev env!
 When a tool you are supposed to have does not work (a CLI, MCP server, LSP, or OpenCode itself), triage it:
