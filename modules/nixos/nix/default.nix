@@ -19,6 +19,15 @@
       trusted-substituters = [ "https://cache.nixos.org" "http://narvi:5000?priority=60&retry-attempts=1" ];
       # Fail fast when a LAN cache is offline instead of stalling every nix command
       connect-timeout = 3;
+      # An unreachable cache whose nix-cache-info is still in the disk cache
+      # (narinfo-cache-meta-ttl) stays in the list, and without fallback its
+      # query error is fatal for every path no earlier cache has, i.e.
+      # everything built locally. With it the error is logged and Nix builds.
+      fallback = true;
+      # A cache that accepts connections but never answers (a crashed
+      # nix-serve worker) stalled builds for the default 300 s. This counts
+      # time without data, not total download time.
+      stalled-download-timeout = 30;
       trusted-public-keys = [
         "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
         "balrog:uh4ZkAwvEmgCQRz6Ihl3wPHL09RqO2e2uraO44olABI="
