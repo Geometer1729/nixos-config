@@ -3,11 +3,8 @@ let
   cfg = config.tasks.import;
   py = pkgs.python3Packages;
 
-  # HACK: nixpkgs builds taskw against Taskwarrior 2, so bugwarrior would write
-  # pending.data files that Taskwarrior 3 never reads. overlays/vit.nix already
-  # routes taskwarrior2 to taskwarrior3, so this is redundant while that stays.
-  # Remove when: nixpkgs' python3Packages.taskw takes taskwarrior3 instead of taskwarrior2.
-  taskw = (py.taskw.override { taskwarrior2 = config.programs.taskwarrior.package; }).overridePythonAttrs (old: {
+  # taskw gets Taskwarrior 3 from overlays/vit.nix's taskwarrior2 alias.
+  taskw = py.taskw.overridePythonAttrs (old: {
     # HACK: taskw's bracket-matching filter test fails against Taskwarrior 3;
     # bugwarrior only filters on URLs.
     # Remove when: taskw's test_filtering_brace passes against the

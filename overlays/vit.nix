@@ -2,9 +2,10 @@ _:
 final: prev:
 {
   # HACK: route taskwarrior2 package arguments to taskwarrior3 for this task setup:
-  # nixpkgs' vit and tasklib still take taskwarrior2.
-  # Remove when: nixpkgs' vit and python3Packages.tasklib no longer take a taskwarrior2
-  # argument (nor anything else installed here).
+  # nixpkgs' vit, tasklib and taskw (bugwarrior, modules/home/tasks/import.nix)
+  # still take taskwarrior2.
+  # Remove when: nixpkgs' vit, python3Packages.tasklib and python3Packages.taskw no
+  # longer take a taskwarrior2 argument (nor anything else installed here).
   taskwarrior2 = final.taskwarrior3;
 
   # HACK: nixpkgs' tasklib still takes taskwarrior2; give it taskwarrior3.
