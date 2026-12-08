@@ -141,6 +141,11 @@ in
         set-hook -g pane-exited           'if "[ #{session_windows} -lt 2 ]" "set status off"'
         set-hook -g window-layout-changed 'if "[ #{session_windows} -lt 2 ]" "set status off"'
 
+        # Popups (lazygit) show the terminal background, transparency included,
+        # like panes; tmux 3.8 defaults them to its theme's dark grey.
+        set -g popup-style 'bg=default,fg=default'
+        set -g popup-border-style 'bg=default,fg=themelightgrey'
+
         set -g default-terminal tmux-256color
         # Forward OSC 8 hyperlinks so wrapped links stay clickable as one URL.
         set -as terminal-features 'xterm-ghostty:hyperlinks'

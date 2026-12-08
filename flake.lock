@@ -703,6 +703,7 @@
         "stylix": "stylix",
         "taskopen": "taskopen",
         "telescope-vimwiki-nvim": "telescope-vimwiki-nvim",
+        "tinted-tmux": "tinted-tmux",
         "xlibre-overlay": "xlibre-overlay",
         "zsh-nix-shell": "zsh-nix-shell"
       }
@@ -763,7 +764,9 @@
         "systems": "systems_3",
         "tinted-kitty": "tinted-kitty",
         "tinted-schemes": "tinted-schemes",
-        "tinted-tmux": "tinted-tmux",
+        "tinted-tmux": [
+          "tinted-tmux"
+        ],
         "tinted-zed": "tinted-zed"
       },
       "locked": {
@@ -895,15 +898,16 @@
     "tinted-tmux": {
       "flake": false,
       "locked": {
-        "lastModified": 1785031658,
-        "narHash": "sha256-mZp9O2LjzdMzlqQF3l3fjqsuPBzXy+1qTfBEUGjTlpk=",
-        "owner": "tinted-theming",
+        "lastModified": 1796754222,
+        "narHash": "sha256-AAXJmhGYs+AsHxlwx+/UVS79xrvzyuXMDDgUxi9zvJ8=",
+        "owner": "Geometer1729",
         "repo": "tinted-tmux",
-        "rev": "5d2c67f61ea7af36f16865ab6d541cdba41dc257",
+        "rev": "1d465447e40a0bf2c87848c7eb0cd7407f4f58af",
         "type": "github"
       },
       "original": {
-        "owner": "tinted-theming",
+        "owner": "Geometer1729",
+        "ref": "tmux-3.8-theme",
         "repo": "tinted-tmux",
         "type": "github"
       }

@@ -27,6 +27,13 @@
     stylix.inputs.nixpkgs.follows = "nixpkgs";
     stylix.inputs.flake-parts.follows = "flake-parts";
     stylix.inputs.nur.follows = "nur";
+    # tmux 3.8 theme colours (popups were tmux's grey); drop once upstream
+    # tinted-tmux has them and stylix's lock picks that up.
+    tinted-tmux = {
+      url = "github:Geometer1729/tinted-tmux/tmux-3.8-theme";
+      flake = false;
+    };
+    stylix.inputs.tinted-tmux.follows = "tinted-tmux";
     sops-nix.url = "github:mic92/sops-nix";
     sops-nix.inputs.nixpkgs.follows = "nixpkgs";
     nur.url = "github:nix-community/NUR";
