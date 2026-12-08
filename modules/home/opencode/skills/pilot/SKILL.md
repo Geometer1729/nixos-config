@@ -41,7 +41,8 @@ Collect these in one pass:
 - **Sessions:** `pilot_sessions` (most urgent first). Use `pilot_read_session`
   for what a session actually said before describing its result.
 - **Startable:** `task rc.verbose=nothing export startable`: the inbox and
-  `+agent` tasks with no linked session.
+  `+agent` tasks with no linked session, `+someday` ones included. Their
+  urgency penalty sorts them last, so they come up once nothing else is left.
 - **In progress:** `task rc.verbose=nothing export agents`: tasks with a linked
   session, minus blocked and `+waiting` ones. The `opencode` field lists links as space-separated
   `<host>:<session ID>`; this machine's host is `uname -n`.
@@ -117,7 +118,8 @@ Sort everything into these groups, in this order:
 5. **In progress:** working sessions, and in-progress tasks whose sessions are
    idle. A linked session on this host that no longer exists means the task
    needs a new session or closing.
-6. **Start next:** the rest of startable, by urgency, minus these:
+6. **Start next:** the rest of startable, by urgency, `+someday` tasks
+   included, minus these:
    - **One conf lane:** sessions in `~/conf` share one checkout, and
      `just switch` changes the whole machine, so concurrent conf work can't be
      tested sanely. While a conf session is working or waiting on him, move
@@ -173,6 +175,25 @@ out, if any.
   ```
   If the running session has no task, ask him rather than guessing when it's
   done.
+- **Keep the conf lane moving:** when he asks you to work through conf, loop
+  that wait in one background shell. Each time the running task closes or is
+  parked (`+waiting`, or hidden with `wait:`), start the most urgent conf task in
+  startable, read fresh each time, until none is left. Take the order from the
+  startable report as is. Don't add filters of your own (`+next`,
+  `-someday`): the report already decides what's startable, and someday tasks
+  come last in it. A started task keeps its tags, so `+someday` doesn't mean
+  parked: every someday task the lane reaches carries it.
+  ```sh
+  cur=<running uuid>
+  while :; do
+    until [ "$(task _get $cur.status)" != pending ] || task _get $cur.tags | tr ',' '\n' | grep -qx waiting; do sleep 60; done
+    next=$(task rc.verbose=nothing rc.context= project:conf export startable | jq -r 'sort_by(-.urgency)[0].uuid // empty')
+    [ -n "$next" ] || break
+    cur=$next; opencode-start --task $cur
+  done
+  ```
+  An inbox conf task is startable too. Ask about its tags before the loop
+  reaches it.
 - **Make a planned item a task:** `task add "<description>" +next +agent
   +@work +@computer +@home`, with a project if one fits; imports carry the same
   tags. If the item has a Linear ID, the issue isn't assigned to him or isn't
