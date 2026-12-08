@@ -191,6 +191,11 @@ Then do the stale-pin review: check every source the update cannot move (see
 Bump each stale pin, or record why it stays. The review is complete when every
 such pin has a current, bumped, or kept-because decision in the report.
 
+Then review firmware: follow `firmware.md` in this skill's directory. It
+checks each host's BIOS and device firmware against the vendor's newest release
+and adds a task for Brian when a security fix or a release older than 3 months
+is not installed.
+
 ## 5. Assess Relevance And Required Fixes
 
 Organize findings into:
@@ -287,6 +292,7 @@ itself. Include:
   changes;
 - the decision for every hack and overlay: kept, refreshed, or removed;
 - the stale-pin review decision for every pin;
+- the firmware table, with any flash tasks added;
 - every breaking marker and whether it applies here;
 - packages added to or removed from the closure;
 - deployment and local and remote health-check results;
