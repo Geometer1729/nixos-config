@@ -58,6 +58,21 @@ trap 'rm -f "$config"' EXIT
 template=$(<"$BUGWARRIOR_CONFIG")
 printf '%s\n' "${template//@LINEAR_EMAIL@/"$email"}" >"$config"
 
+# A pull killed mid-run (a deploy, a reboot) leaves its lock, and the data
+# directory is persisted, so every later pull would fail. Clear the lock unless
+# its PID is a running bugwarrior; after a reboot the PID may belong to
+# something else, so check the command line, not just that the PID exists.
+lock="$(task _get rc.data.location)/bugwarrior.lockfile"
+if [ -e "$lock" ]; then
+  pid=$(cat "$lock" 2>/dev/null) || pid=""
+  if [[ "$pid" =~ ^[0-9]+$ ]] && [[ "$(tr '\0' ' ' 2>/dev/null <"/proc/$pid/cmdline")" == *bugwarrior* ]]; then
+    echo "bugwarrior is still running as PID $pid, leaving its lock" >&2
+  else
+    echo "Removing stale bugwarrior lock (PID '$pid' is not bugwarrior)" >&2
+    rm -f "$lock"
+  fi
+fi
+
 output=$(BUGWARRIORRC="$config" bugwarrior pull 2>&1) || status=$?
 printf '%s\n' "$output" >&2
 # A failed target only logs "Aborted [target]"; bugwarrior still exits 0.
