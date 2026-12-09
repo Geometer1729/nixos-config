@@ -543,3 +543,75 @@ listen(({ id, method }) => {
     else await assert.rejects(diagnostics, /rust-analyzer was still loading the workspace/)
   })
 }
+
+test("a server no dev shell provides is reported as not installed, and only on changes", async (t) => {
+  const { directory } = await sandbox(t)
+  const source = path.join(directory, "example.fake")
+  await writeFile(source, "text\n")
+  let afterHook: ((event: unknown) => Promise<void>) | undefined
+  let lspTool: LspTool | undefined
+  const cleanup = await lspPlugin.setup({
+    options: { servers: { fake: { command: ["opencode-lsp-test-missing-server"], extensions: [".fake"] } } },
+    session: { get: async () => ({ location: { directory } }) },
+    shell: { hook: async () => {} },
+    tool: {
+      hook: async (name: string, hook: typeof afterHook) => {
+        if (name === "execute.after") afterHook = hook
+      },
+      transform: async (transform: (tools: { add(tool: LspTool): void }) => void) =>
+        transform({
+          add: (tool) => {
+            lspTool = tool
+          },
+        }),
+    },
+  } as unknown as Plugin.Context)
+  t.after(async () => {
+    if (cleanup) await cleanup()
+  })
+  assert.ok(afterHook)
+  assert.ok(lspTool)
+
+  await assert.rejects(
+    lspTool.execute({ operation: "diagnostics", file: source }, { sessionID: "test" }),
+    /opencode-lsp-test-missing-server is not installed for /,
+  )
+  const run = async (tool: string): Promise<unknown> => {
+    const event = { input: { path: source }, result: { content: "done" }, sessionID: "test", status: "completed", tool }
+    await afterHook?.(event)
+    return event.result.content
+  }
+  assert.equal(await run("read"), "done")
+  assert.match(String(await run("edit")), /^done\n\nLSP diagnostics unavailable for .*: opencode-lsp-test-missing-server is not installed for /)
+})
+
+test("a file outside the session directory without root markers is its own root", async (t) => {
+  const { directory } = await sandbox(t)
+  const log = path.join(directory, "roots.log")
+  const server = path.join(directory, "server.mjs")
+  await writeFile(
+    server,
+    `${serverPrelude}
+import { appendFileSync } from "node:fs"
+appendFileSync(process.argv[2], process.cwd() + "\\n")
+listen(({ id, method, params }) => {
+  if (method === "initialize") send({ jsonrpc: "2.0", id, result: { capabilities: {} } })
+  if (method === "textDocument/didOpen") {
+    send({ jsonrpc: "2.0", method: "textDocument/publishDiagnostics", params: { uri: params.textDocument.uri, diagnostics: [] } })
+  }
+})
+`,
+  )
+  const session = path.join(directory, "session")
+  const outside = path.join(directory, "outside", "src")
+  await mkdir(session)
+  await mkdir(outside, { recursive: true })
+  await writeFile(path.join(outside, "x.fake"), "\n")
+
+  const tool = await setupTool(t, session, {
+    servers: { fake: { command: [process.execPath, server, log], extensions: [".fake"] } },
+  })
+  await tool.execute({ operation: "diagnostics", file: path.join(outside, "x.fake") }, { sessionID: "test" })
+
+  assert.deepEqual((await readFile(log, "utf8")).trim().split("\n"), [outside])
+})

@@ -8,7 +8,8 @@
 // not LSP: move them to another plugin before deleting this one.
 import { spawn } from "node:child_process"
 import type { ChildProcessWithoutNullStreams } from "node:child_process"
-import { readFile, readdir } from "node:fs/promises"
+import { constants } from "node:fs"
+import { access, readFile, readdir } from "node:fs/promises"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
@@ -67,6 +68,9 @@ interface Client {
 }
 
 class TimeoutError extends Error {}
+
+// Servers come from each project's dev shell, so a project without one has none; that is not a failure.
+class NotInstalledError extends Error {}
 
 interface ClientEntry {
   idleTimer?: NodeJS.Timeout
@@ -176,6 +180,19 @@ function applyEnvironment(env: NodeJS.ProcessEnv, changes: Record<string, unknow
     else result[key] = String(value)
   }
   return result
+}
+
+async function installed(command: string, env: NodeJS.ProcessEnv): Promise<boolean> {
+  const executable = (candidate: string): Promise<boolean> =>
+    access(candidate, constants.X_OK).then(
+      () => true,
+      () => false,
+    )
+  if (command.includes("/")) return executable(command)
+  for (const directory of (env.PATH ?? "").split(path.delimiter)) {
+    if (directory && (await executable(path.join(directory, command)))) return true
+  }
+  return false
 }
 
 function rpc(server: Server, root: string, env: NodeJS.ProcessEnv, onStop: () => void): Client {
@@ -335,6 +352,10 @@ async function start(server: Server, root: string, onStop: () => void): Promise<
     // Direnv rollback can remove the opt-out set by the OpenCode wrapper.
     DIRENV_NO_TMUX_RENAME: "1",
   }
+  // Bun fails a missing command's spawn by closing its stdin first, which would read as the server exiting.
+  if (!(await installed(server.command[0], env))) {
+    throw new NotInstalledError(`${server.command[0]} is not installed for ${root}: no dev shell there provides it`)
+  }
   const client = rpc(server, root, env, onStop)
   const initialized = await client.request<{
     capabilities?: { diagnosticProvider?: unknown }
@@ -403,6 +424,10 @@ async function stop(client: Client): Promise<void> {
 
 async function findRoot(server: Server, file: string, boundary: string): Promise<string> {
   let directory = path.dirname(file)
+  // Outside the session directory, the session's project is no root for a file without markers.
+  const relative = path.relative(boundary, file)
+  const outside = relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)
+  const fallback = outside ? directory : boundary
   while (true) {
     const entries: string[] = await readdir(directory).catch(() => [])
     if (
@@ -412,7 +437,7 @@ async function findRoot(server: Server, file: string, boundary: string): Promise
     ) {
       return directory
     }
-    if (directory === boundary || directory === path.dirname(directory)) return boundary
+    if (directory === boundary || directory === path.dirname(directory)) return fallback
     directory = path.dirname(directory)
   }
 }
@@ -646,7 +671,7 @@ export default Plugin.define({
       tools.add({
         name: "lsp",
         description:
-          "Query the configured Bash, Haskell, Lua, Nix, Rust, or YAML language server. Diagnostics are added automatically to supported file reads and changes; use diagnostics only for an explicit recheck.",
+          "Query the configured Bash, Haskell, Lua, Nix, Rust, TypeScript, or YAML language server. Diagnostics are added automatically to supported file reads and changes; use diagnostics only for an explicit recheck.",
         input: {
           type: "object",
           properties: {
@@ -718,6 +743,8 @@ export default Plugin.define({
           const message = await diagnosticsFor(session.location.directory, value)
           if (message) messages.push(message)
         } catch (error: unknown) {
+          // Reading a project's source needs none of its diagnostics; a change to it does.
+          if (error instanceof NotInstalledError && event.tool === "read") continue
           messages.push(
             `LSP diagnostics unavailable for ${value}: ${error instanceof Error ? error.message : String(error)}`,
           )
