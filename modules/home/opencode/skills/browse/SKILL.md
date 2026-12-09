@@ -63,8 +63,17 @@ For a command that opens a login or approval page (`gcloud auth login`,
 
 ## Page requests
 
-Use the `eval` tool to `fetch` with the page's cookies. When the page's CSP
-blocks that, use `curl` from the shell for URLs that need no login.
+Use the `eval` tool to `fetch` with the page's cookies. A strict CSP
+(`connect-src`, or `default-src 'none'`) makes that throw
+`TypeError: Failed to fetch`; then capture what the page loads itself:
+`network` `action: "start"`, the navigation or click, then `action: "stop"`.
+Its exchanges have the status and request and response headers, with
+credentials redacted; only JSON, form and multipart bodies come back, never
+HTML, PDFs or images.
+
+Don't click download links or navigate to an attachment URL: Brave asks
+where to save it, which opens a file chooser in front of Brian. For those,
+use `curl` from the shell when the URL needs no login, or ask Brian.
 
 ## Cleanup
 
