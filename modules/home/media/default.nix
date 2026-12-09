@@ -19,6 +19,7 @@
     # Audio
     spotify
     ncspot
+    kdePackages.kasts # podcasts
     pulsemixer
     playerctl # play/pause controls
     mpv # used by anki for audio playback

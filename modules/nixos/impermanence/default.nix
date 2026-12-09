@@ -64,6 +64,11 @@
         ".config/Slack"
         ".config/clorio-wallet"
         ".config/ncspot"
+        # Kasts: podcast database, downloaded episodes and artwork.
+        ".local/share/KDE/kasts"
+        # Kasts settings (kasts.conf). A directory, since QSettings saves by rename,
+        # which fails on a bind-mounted file.
+        ".config/KDE"
         ".config/chromium"
         ".config/google-chrome"
         # browse's relay token and paired browser keys.
