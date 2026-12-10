@@ -35,8 +35,6 @@ let
   github = {
     service = "github";
     login = "Geometer1729";
-    # gh's own login token. A narrower one buys nothing: narvi can already
-    # SSH into every host as root.
     token = "@oracle:eval:cat /run/secrets/github_token";
     include_user_repos = false;
     include_user_issues = false;
@@ -121,8 +119,8 @@ in
       scripts.tasks.overrides.slack-session-save.extras = with pkgs; [
         (python3.withPackages (p: [ p.plyvel p.cryptography ]))
         jq
+        pass
         sops
-        ssh-to-age
       ];
 
       scripts.tasks.overrides.task-import = {

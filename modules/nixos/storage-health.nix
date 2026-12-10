@@ -28,10 +28,10 @@ let
           runuser -u ${lib.escapeShellArg user} -- ${notify}/bin/storage-health-notify ${lib.escapeShellArg host}
       '' else ''
         printf '%s\n\n%s\n' "$SMARTD_DEVICESTRING" "$SMARTD_MESSAGE" | timeout 30s \
-          runuser -u ${lib.escapeShellArg user} -- \
-          ssh -T -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 \
-          ${lib.escapeShellArg "${user}@${cfg.notificationHost}"} \
-          ${lib.escapeShellArg (lib.escapeShellArgs [ "/run/current-system/sw/bin/storage-health-notify" host ])}
+          ssh -i ${lib.escapeShellArg config.sops.secrets.storage-health-ssh-key.path} \
+          -o IdentitiesOnly=yes -T -o BatchMode=yes -o ConnectTimeout=10 \
+          -o ServerAliveInterval=5 -o ServerAliveCountMax=2 \
+          ${lib.escapeShellArg "${user}@${cfg.notificationHost}"}
       ''}
     '';
   };
@@ -41,10 +41,14 @@ in
     type = lib.types.nullOr lib.types.str;
     default = null;
     example = "durin";
-    description = "Desktop to receive SMART alerts over SSH as mainUser; null delivers locally.";
+    description = "Desktop to receive SMART alerts over SSH via a forced-command key; null delivers locally.";
   };
 
   config = {
+    sops.secrets.storage-health-ssh-key = lib.mkIf (cfg.notificationHost != null) {
+      sopsFile = ./secrets/${config.networking.hostName}.yaml;
+    };
+
     assertions = [{
       assertion = config.machine.hasGui || cfg.notificationHost != null;
       message = "Headless storage-health hosts need storageHealth.notificationHost.";

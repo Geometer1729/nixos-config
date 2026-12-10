@@ -66,11 +66,9 @@ clear-notos:
   systemctl --user reset-failed
   systemctl reset-failed
 
-# edit the secrets file
-secrets:
-  mkdir -p ~/.config/sops/age
-  ssh-to-age -private-key -i ~/.ssh/id_ed25519 > ~/.config/sops/age/keys.txt
-  sops edit ./modules/nixos/secrets/secrets.yaml
+# edit a sops secrets file (common, workstations, durin, gimli, narvi)
+secrets file="workstations":
+  SOPS_AGE_KEY="$(pass show nixos/sops-age/admin)" sops edit "./modules/nixos/secrets/{{file}}.yaml"
 
 # Deploy this checkout (default: switch on every host)
 deploy action="switch" *hosts:

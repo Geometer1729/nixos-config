@@ -10,9 +10,23 @@ in
 
   home-manager.users = {
     root.imports = [ (self + /configurations/users/root.nix) ];
+    ${config.mainUser}.tasks.import.enable = true;
   };
 
-  nix.sshServe.keys = import ../../ssh-authorized-keys.nix;
+  sops.secrets = lib.genAttrs
+    [
+      "linear_api_key"
+      "github_token"
+      "gitea"
+      "slack_mcp_client_id"
+      "slack_mcp_client_secret"
+      "slack_session_token"
+      "slack_session_cookie"
+    ]
+    (_: {
+      sopsFile = ./secrets/workstations.yaml;
+      owner = config.mainUser;
+    });
 
   services.tailscale = {
     useRoutingFeatures = "server";

@@ -19,8 +19,8 @@ in
   };
 
   config = lib.mkIf (cfg.address != null) {
-    sops.secrets.${secret} = { };
-    sops.secrets.slopfactory-endpoint = { };
+    sops.secrets.${secret}.sopsFile = ./secrets/${config.networking.hostName}.yaml;
+    sops.secrets.slopfactory-endpoint.sopsFile = ./secrets/${config.networking.hostName}.yaml;
 
     networking.wireguard.interfaces.slopfactory = {
       ips = [ "${cfg.address}/32" ];

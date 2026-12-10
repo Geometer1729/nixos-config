@@ -1,31 +1,6 @@
 { flake, config, lib, pkgs, ... }:
 let
   inherit (flake) inputs;
-  scheduleReboot = pkgs.writeShellScriptBin "schedule-narvi-reboot" ''
-    set -euo pipefail
-    export TZ=America/New_York
-
-    now=$(${pkgs.coreutils}/bin/date +%s)
-    next=$(${pkgs.coreutils}/bin/date -d "today 02:00" +%s)
-    if (( next <= now )); then
-      next=$(${pkgs.coreutils}/bin/date -d "tomorrow 02:00" +%s)
-    fi
-
-    unit="narvi-reboot-$next"
-    if ${pkgs.systemd}/bin/systemctl is-active --quiet "$unit.timer"; then
-      echo "Reboot already scheduled for $(${pkgs.coreutils}/bin/date -d "@$next")"
-      exit 0
-    fi
-
-    ${pkgs.systemd}/bin/systemd-run \
-      --unit="$unit" \
-      --description="Reboot narvi after cache update" \
-      --on-calendar="*-*-* 02:00:00 America/New_York" \
-      --timer-property=AccuracySec=1s \
-      --collect \
-      ${pkgs.systemd}/bin/systemctl reboot
-    echo "Reboot scheduled for $(${pkgs.coreutils}/bin/date -d "@$next")"
-  '';
 in
 {
   imports = with inputs.self.nixosModules; [
@@ -61,7 +36,6 @@ in
     home.sessionVariables.NH_FLAKE = lib.mkForce "github:Geometer1729/nixos-config";
     programs.git.signing.signByDefault = lib.mkForce false;
     tasks.dailies.enable = true;
-    tasks.import.enable = true;
     programs.opencode.context = lib.mkAfter (builtins.readFile ./AGENTS.md);
     # Agents here read and fix the config in ~/conf (persisted). The clone is anonymous,
     # so it can't push: narvi's commits would be unsigned (see ./AGENTS.md).
@@ -123,12 +97,20 @@ in
       group = "github-runner";
       mode = "0750";
     }
+    {
+      directory = "/var/lib/narvi-auto-update";
+      user = "root";
+      group = "root";
+      mode = "0700";
+    }
   ];
+
+  sops.secrets.github-runner-token.sopsFile = ../../../modules/nixos/secrets/narvi.yaml;
 
   services.github-runners.cache-warmer = {
     enable = true;
     url = "https://github.com/Geometer1729/nixos-config";
-    tokenFile = "/persist/system/secrets/github-runner-token";
+    tokenFile = config.sops.secrets.github-runner-token.path;
     user = "github-runner";
     group = "github-runner";
     extraLabels = [ "narvi" "cache-warmer" ];
@@ -136,38 +118,82 @@ in
     serviceOverrides.ReadWritePaths = [ "/var/lib/cache-warmer" ];
   };
   systemd.services.github-runner-cache-warmer.restartIfChanged = false;
-  systemd.paths.cache-warmer-activate = {
-    description = "Watch for a cache-warmer activation request";
-    wantedBy = [ "multi-user.target" ];
-    pathConfig = {
-      PathExists = "/var/lib/cache-warmer/activate";
-      Unit = "cache-warmer-activate.service";
-    };
-  };
-  systemd.services.cache-warmer-activate = {
-    description = "Activate narvi and schedule its reboot";
+
+  # Nightly 2 a.m. update completely independent of the GitHub runner: fetches
+  # master, verifies the commit's GPG signature against Brian's YubiKey keys,
+  # builds (hitting the warmed cache), and reboots only if the closure changed.
+  systemd.services.narvi-auto-update = {
+    description = "Verify signed master commit, build narvi, and reboot if changed";
+    wants = [ "network-online.target" ];
+    after = [ "network-online.target" ];
     restartIfChanged = false;
+    path = [
+      config.nix.package
+      pkgs.coreutils
+      pkgs.git
+      pkgs.gnugrep
+      pkgs.gnupg
+      pkgs.systemd
+    ];
     serviceConfig.Type = "oneshot";
     script = ''
       set -euo pipefail
-      status_dir=/var/lib/cache-warmer
-      rm -f "$status_dir/activate" "$status_dir/activation-success" "$status_dir/activation-failed"
-      trap 'printf "Activation failed with exit code %s\n" "$?" > "$status_dir/activation-failed"' ERR
 
-      target=$(${pkgs.coreutils}/bin/readlink -e /var/lib/cache-warmer/narvi)
-      case "$target" in
-        /nix/store/*-nixos-system-narvi-*) ;;
-        *)
-          echo "Refusing to activate unexpected path: $target" >&2
-          exit 1
-          ;;
-      esac
-      # Record it as a generation, so GRUB and rollbacks can reach it.
-      ${config.nix.package}/bin/nix-env -p /nix/var/nix/profiles/system --set "$target"
-      "$target/bin/switch-to-configuration" switch
-      ${scheduleReboot}/bin/schedule-narvi-reboot
-      printf 'Activated %s\n' "$target" > "$status_dir/activation-success"
+      gnupg=$(mktemp -d)
+      chmod 700 "$gnupg"
+      trap 'rm -rf "$gnupg"' EXIT
+      export GNUPGHOME="$gnupg"
+
+      gpg --batch --quiet --import \
+        ${../../../modules/nixos/yubikey/primary.asc} \
+        ${../../../modules/nixos/yubikey/backup.asc}
+      printf '%s:6:\n%s:6:\n' \
+        F9653665D8A4D6CE6385ADC5A1314A37485AD93E \
+        2A686ED540C94BFA6FCA6E3A70FFEBFD294AFDCD \
+        | gpg --batch --quiet --import-ownertrust
+
+      repo=/var/lib/narvi-auto-update/repo
+      if [[ ! -d "$repo/.git" ]]; then
+        git clone --branch master --single-branch https://github.com/Geometer1729/nixos-config.git "$repo"
+      else
+        git -C "$repo" fetch --prune origin master
+      fi
+
+      raw=$(git -C "$repo" verify-commit --raw origin/master 2>&1) || {
+        echo "Refusing to update: origin/master failed GPG signature verification" >&2
+        printf '%s\n' "$raw" >&2
+        exit 1
+      }
+      if ! grep -q '^\[GNUPG:\] VALIDSIG ' <<<"$raw" || ! grep -q '^\[GNUPG:\] TRUST_ULTIMATE ' <<<"$raw"; then
+        echo "Refusing to update: origin/master signature is not ultimately trusted" >&2
+        printf '%s\n' "$raw" >&2
+        exit 1
+      fi
+
+      git -C "$repo" checkout --detach --force origin/master
+      target=$(nix build --no-link --print-out-paths "$repo#nixosConfigurations.narvi.config.system.build.toplevel")
+      current=$(readlink -f /run/current-system)
+
+      if [[ "$target" == "$current" ]]; then
+        echo "narvi is already running $target; no update or reboot needed"
+        exit 0
+      fi
+
+      echo "Updating narvi: $current -> $target"
+      nix-env -p /nix/var/nix/profiles/system --set "$target"
+      "$target/bin/switch-to-configuration" boot
+      systemctl reboot
     '';
+  };
+
+  systemd.timers.narvi-auto-update = {
+    description = "Nightly signed auto-update for narvi";
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "*-*-* 02:00:00 America/New_York";
+      AccuracySec = "1m";
+      Persistent = false;
+    };
   };
 
   nix = {

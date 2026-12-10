@@ -31,6 +31,11 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    sops.secrets.wifi = {
+      sopsFile = ../secrets/${config.networking.hostName}.yaml;
+      owner = "wpa_supplicant";
+    };
+
     # captive-browser's DNS lookup (`dhcpcd -U`) needs dhcpcd's read group
     # since dhcpcd 10.5 (NixOS 26.11) closed its control socket to others.
     users.users.${config.mainUser}.extraGroups = [ "wpa_supplicant" ]

@@ -1,11 +1,11 @@
 # Usage: slack-session-save [repo]
 # Copies the Slack desktop app's session (the xoxc token and the d cookie) into
-# the sops secrets for the Slack To-dos import (task-import on narvi). Run it
+# the sops secrets for the Slack To-dos import (task-import on workstations). Run it
 # where the desktop app is signed in when the import fails with invalid_auth,
-# then commit and deploy narvi. repo defaults to ~/conf.
+# then commit and deploy workstations. repo defaults to ~/conf.
 
 repo=${1:-$HOME/conf}
-secrets=$repo/modules/nixos/secrets/secrets.yaml
+secrets=$repo/modules/nixos/secrets/workstations.yaml
 slack=$HOME/.config/Slack
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
@@ -57,8 +57,8 @@ if ! curl -sSf https://slack.com/api/auth.test \
   exit 1
 fi
 
-SOPS_AGE_KEY=$(ssh-to-age -private-key -i "$HOME/.ssh/id_ed25519")
+SOPS_AGE_KEY=$(pass show nixos/sops-age/admin)
 export SOPS_AGE_KEY
 sops set --value-file "$secrets" '["slack_session_token"]' "$scratch/token.json"
 sops set --value-file "$secrets" '["slack_session_cookie"]' "$scratch/cookie.json"
-echo "Saved the Slack session to $secrets; commit it and deploy narvi" >&2
+echo "Saved the Slack session to $secrets; commit and switch workstations" >&2

@@ -1,4 +1,7 @@
+{ config, ... }:
 {
+  sops.secrets.nix-builder-key.sopsFile = ./secrets/${config.networking.hostName}.yaml;
+
   nix = {
     settings = {
       builders-use-substitutes = true;
@@ -11,9 +14,10 @@
     buildMachines = [
       {
         hostName = "durin";
+        protocol = "ssh-ng";
         publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUtwTGEwcW53ektTMkF1NlZrcmZEOFlvN1U5dWRzUkpNaHpEQnhFdjZmeDAgcm9vdEBhbQo=";
-        sshKey = "/home/bbrian/.ssh/id_ed25519";
-        sshUser = "bbrian";
+        sshKey = config.sops.secrets.nix-builder-key.path;
+        sshUser = "nix-ssh";
         system = "x86_64-linux";
         # Match exactly what the builder machine supports
         supportedFeatures = [ "benchmark" "big-parallel" "kvm" "nixos-test" ];

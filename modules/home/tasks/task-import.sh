@@ -1,10 +1,44 @@
 # Usage: task-import
 # Imports Linear issues, GitHub PRs and Slack To-dos with bugwarrior, then makes each issue
 # depend on its open sub-issues and each PR on its issues, so the work shows once,
-# and marks an issue +waiting while only sub-issues assigned to other people are left. Run it on one host only
-# (tasks.import.enable): two replicas importing before they sync would
-# duplicate tasks.
+# and marks an issue +waiting while only sub-issues assigned to other people are left.
+# Runs on workstations (durin, gimli) and serializes across hosts via an exclusive
+# flock on narvi so two machines never import concurrently and duplicate tasks.
 # Exits non-zero if any bugwarrior target failed, after finishing the rest.
+
+# Serialize the sync -> import -> sync critical section across workstations using
+# an exclusive flock on narvi. Released automatically when the SSH process exits.
+coproc lock_ssh {
+  ssh -T -o BatchMode=yes -o ConnectTimeout=10 narvi \
+    'mkdir -p "$HOME/.cache" && exec 9>"$HOME/.cache/task-import.lock" && if flock -n 9; then echo LOCKED; cat >/dev/null; else echo BUSY; fi'
+}
+lock_out=${lock_ssh[0]}
+lock_in=${lock_ssh[1]}
+config=""
+# shellcheck disable=SC2329 # invoked by EXIT trap below
+cleanup() {
+  [ -n "$config" ] && rm -f "$config"
+  exec {lock_in}>&- 2>/dev/null || true
+  exec {lock_out}<&- 2>/dev/null || true
+  if [ -n "${lock_ssh_PID:-}" ]; then
+    wait "$lock_ssh_PID" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
+
+lock_state=""
+read -r -t 15 lock_state <&"$lock_out" || true
+case "$lock_state" in
+  LOCKED) ;;
+  BUSY)
+    echo "Another host is currently running task-import; skipping." >&2
+    exit 0
+    ;;
+  *)
+    echo "Could not acquire task-import lock on narvi; aborting to avoid duplicate tasks." >&2
+    exit 1
+    ;;
+esac
 
 linear() {
   curl -sSf https://api.linear.app/graphql \
@@ -20,7 +54,9 @@ slack() {
     "${@:2}" | jq -ec 'if .ok then . else error("Slack \(.error)") end'
 }
 
-task sync || echo "Sync failed, continuing with local replica" >&2
+# Fail fast if pre-sync fails: importing without the latest synced replica could
+# duplicate tasks already created on another workstation.
+task sync
 
 status=0
 
@@ -54,7 +90,6 @@ fi
 # The config is in a public repo, so look the assignee's email up instead.
 email=$(linear '{ viewer { email } }' | jq -er .data.viewer.email)
 config=$(mktemp --suffix=.toml)
-trap 'rm -f "$config"' EXIT
 template=$(<"$BUGWARRIOR_CONFIG")
 printf '%s\n' "${template//@LINEAR_EMAIL@/"$email"}" >"$config"
 

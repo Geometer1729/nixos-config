@@ -47,7 +47,7 @@ test_remote_builder() {
     ')
     test \"\$(/run/current-system/sw/bin/cat \"\$path\")\" = \"$token\"
   " 2>&1); then
-    if grep -q "on 'ssh://bbrian@$BUILDER'" <<<"$output"; then
+    if grep -q "on 'ssh-ng://nix-ssh@$BUILDER'" <<<"$output"; then
       pass "$client built a fresh derivation on $BUILDER"
     else
       fail "$client completed the build without evidence it ran on $BUILDER"

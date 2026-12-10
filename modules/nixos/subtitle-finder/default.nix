@@ -32,6 +32,7 @@ in
   users.groups.${user} = { };
 
   sops.secrets.subtitle-finder-tv = {
+    sopsFile = ../secrets/${config.networking.hostName}.yaml;
     owner = user;
     restartUnits = [ "subtitle-finder-tv.service" ];
   };

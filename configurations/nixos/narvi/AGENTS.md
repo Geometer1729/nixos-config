@@ -9,5 +9,5 @@ When a command would open a browser page for me (a login), don't let it: send me
 
 `~/conf` is a checkout of this configuration. Never push from narvi: it has no YubiKey, so its commits would be unsigned.
 Commit fixes on a branch named for the change and tell me the branch; I fetch it from narvi and push it signed from durin or gimli.
-narvi deploys from GitHub's master through the cache-warmer, not `just switch`, so a fix only takes effect after that.
+narvi deploys either via `just deploy switch narvi` from a workstation or via its nightly 2 a.m. GPG-verified auto-update timer (`narvi-auto-update.service`), not `just switch` or the CI cache-warmer.
 To check a change, build it: `nix build .#nixosConfigurations.narvi.config.system.build.toplevel`.

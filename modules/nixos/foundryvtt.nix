@@ -8,6 +8,8 @@ in
   warnings = lib.optional (lib.versionAtLeast pf1Max "14")
     "pf1 ${pf1.version} supports Foundry ${pf1Max}: change pins.foundryvtt-image in flake.nix to `# docker: release`, run flake-repin and update pf1 in Foundry";
 
+  sops.secrets.foundryvtt-env.sopsFile = ./secrets/${config.networking.hostName}.yaml;
+
   # TODO why not "https://github.com/reckenrode/nix-foundryvtt"
   virtualisation.oci-containers.containers.foundryvtt = {
     # Pinned by digest, which `flake-repin` moves; a bare tag is pulled once and never again.

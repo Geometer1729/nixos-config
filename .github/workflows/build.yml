@@ -30,7 +30,7 @@ jobs:
     - name: Check flake
       run: nix flake check
 
-  cache-and-activate:
+  warm-cache:
     if: github.event_name != 'pull_request'
     runs-on: [self-hosted, Linux, X64, narvi, cache-warmer]
     timeout-minutes: 180
@@ -60,21 +60,3 @@ jobs:
           .#nixosConfigurations.gimli.config.system.build.toplevel
         nix build --out-link /var/lib/cache-warmer/narvi \
           .#nixosConfigurations.narvi.config.system.build.toplevel
-
-    - name: Activate narvi and schedule reboot
-      run: |
-        rm -f /var/lib/cache-warmer/activation-{success,failed}
-        touch /var/lib/cache-warmer/activate
-        for _ in {1..300}; do
-          if [[ -f /var/lib/cache-warmer/activation-success ]]; then
-            cat /var/lib/cache-warmer/activation-success
-            exit 0
-          fi
-          if [[ -f /var/lib/cache-warmer/activation-failed ]]; then
-            cat /var/lib/cache-warmer/activation-failed >&2
-            exit 1
-          fi
-          sleep 1
-        done
-        echo "Timed out waiting for narvi activation" >&2
-        exit 1

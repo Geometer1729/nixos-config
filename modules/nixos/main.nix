@@ -58,6 +58,11 @@ in
       };
     };
 
+    sops.secrets.hashedPassword = {
+      sopsFile = ./secrets/workstations.yaml;
+      neededForUsers = true;
+    };
+
     users.users.root = {
       hashedPasswordFile = config.sops.secrets.hashedPassword.path;
       shell = pkgs.zsh;

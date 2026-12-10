@@ -29,7 +29,6 @@ in
     syncthing
     tasks
     systemd-failure-notifications
-    tea
     tmux
     zsh
     claude
@@ -41,6 +40,7 @@ in
     desktop
     media
     communication
+    tea
     work
   ]);
 

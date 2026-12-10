@@ -6,8 +6,8 @@
     enable = true;
     useRoutingFeatures = lib.mkDefault "client";
     # These are only applied by the tailscale-reset thing.
+    # SSH stays exclusively on OpenSSH with our own keys (no Tailscale SSH).
     extraUpFlags = [
-      "--ssh"
       "--accept-routes"
       "--accept-dns"
       "--operator=${config.mainUser}"

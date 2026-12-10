@@ -1,5 +1,10 @@
 { config, lib, pkgs, ... }:
 {
+  sops.secrets.yixinHashedPassword = {
+    sopsFile = ../../../modules/nixos/secrets/workstations.yaml;
+    neededForUsers = true;
+  };
+
   users.users.yixin = {
     hashedPasswordFile = config.sops.secrets.yixinHashedPassword.path;
     isNormalUser = true;

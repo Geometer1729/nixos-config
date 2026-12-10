@@ -3,9 +3,9 @@
   services.taskchampion-sync-server = {
     enable = true;
     dynamicUser = false;
-    host = "0.0.0.0"; # Listen on all interfaces (Tailscale will be accessible)
+    host = "0.0.0.0"; # Reached over Tailscale (`tailscale0` is in trustedInterfaces).
     port = 8888;
-    openFirewall = true;
+    openFirewall = false;
   };
 
   # Persist data if using impermanence

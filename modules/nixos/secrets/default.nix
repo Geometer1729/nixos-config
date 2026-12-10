@@ -1,35 +1,21 @@
-{ config, lib, ... }:
-let
-  owned = { owner = config.mainUser; };
-in
+{ config, ... }:
 {
   sops = {
-    defaultSopsFile = ./secrets.yaml;
+    defaultSopsFile = ./common.yaml;
     defaultSopsFormat = "yaml";
-    # User SSH keys are persisted and available before activation restores /etc.
-    age.sshKeyPaths = [ "/persist/system/home/${config.mainUser}/.ssh/id_ed25519" ];
+    # Each host has its own root-owned post-quantum age key (`age-keygen -pq`).
+    age.keyFile = "/persist/system/var/lib/sops-nix/key.txt";
+    age.sshKeyPaths = [ ];
     gnupg.sshKeyPaths = [ ];
 
+    # Only secrets genuinely shared across all hosts live here; host- and
+    # role-specific secrets declare their own sopsFile in their owning module.
     secrets = {
-      wifi = lib.mkIf (config.wifi.enable or false) { owner = "wpa_supplicant"; };
-      hashedPassword = owned // { neededForUsers = true; };
-      yixinHashedPassword = owned // { neededForUsers = true; };
-      hosts = owned;
-      gcloud_client_id = owned;
-      gcloud_secret = owned;
-      linear_api_key = owned;
-      github_token = owned;
-      gitea = owned;
-      slack_token = owned;
-      # The Slack desktop app's session, for the To-dos import (see slack-session-save).
-      slack_session_token = owned;
-      slack_session_cookie = owned;
-      slack_mcp_client_id = owned;
-      slack_mcp_client_secret = owned;
-      taskwarrior-sync-secret = owned;
-      foundryvtt-env = { };
+      hosts.owner = config.mainUser;
+      taskwarrior-sync-secret.owner = config.mainUser;
     };
   };
+
   # secret hosts
   environment.etc.hosts.mode = "0644";
   system.activationScripts.hosts = {
