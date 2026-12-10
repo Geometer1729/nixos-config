@@ -73,7 +73,7 @@
     # npm packages, pinned to exact (immutable) tarballs: a lock of a dist-tag URL breaks once the tag
     # moves and the locked copy isn't in the store. `# npm: <tag>` names the tag `flake-repin`
     # (run by `just update` and `flake-update`) moves each pin to.
-    opencode-npm.url = "tarball+https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.4.5.tgz"; # npm: latest
+    opencode-npm.url = "tarball+https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.5.1.tgz"; # npm: latest
     opencode-npm.flake = false;
     browse-npm.url = "tarball+https://registry.npmjs.org/@opencode/browse-linux-x64/-/browse-linux-x64-0.3.1.tgz"; # npm: latest
     browse-npm.flake = false;

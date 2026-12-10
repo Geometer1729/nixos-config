@@ -564,13 +564,13 @@
       "flake": false,
       "locked": {
         "lastModified": 499162500,
-        "narHash": "sha256-Wma99a+JnDRbCq3LgyGyLqy2s0EHLKlRWUtvo/uTKfo=",
+        "narHash": "sha256-mVSbucPNJRCIBEBHW+qhuFM1ZDIEyiz4hUA1ggMH0fI=",
         "type": "tarball",
-        "url": "https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.4.5.tgz"
+        "url": "https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.5.1.tgz"
       },
       "original": {
         "type": "tarball",
-        "url": "https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.4.5.tgz"
+        "url": "https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.5.1.tgz"
       }
     },
     "opencode-vim-plugin-npm": {
