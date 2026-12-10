@@ -99,7 +99,8 @@ in
     {
       firefly = me // {
         HostName = "35.197.253.212";
-        User = "root";
+        # TECH has readonly on firefly since geosurge-ai/darksteel-forge#1599 (root is ADMIN-only).
+        User = "readonly";
       };
       vault = me // {
         HostName = "vault.geosurge.ai";
