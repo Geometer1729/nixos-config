@@ -1,9 +1,21 @@
-{ config, pkgs, ... }:
+{ config, lib, ... }:
 let
   device = config.drive;
-  inherit (pkgs) lib;
+  inherit (config.disk) encrypt;
+  pv = {
+    type = "lvm_pv";
+    vg = "root_vg";
+  };
+  swap = {
+    size = "4G";
+    content = {
+      type = "swap";
+      resumeDevice = true;
+    };
+  };
 in
 {
+  options.disk.encrypt = lib.mkEnableOption "LUKS2 around root and swap at install time";
   options.drive = lib.mkOption
     {
       type = lib.types.str;
@@ -32,20 +44,20 @@ in
                 mountpoint = "/boot";
               };
             };
-            swap = {
-              size = "4G";
-              content = {
-                type = "swap";
-                resumeDevice = true;
-              };
-            };
+            swap = lib.mkIf (!encrypt) swap;
             root = {
               name = "root";
               size = "100%";
-              content = {
-                type = "lvm_pv";
-                vg = "root_vg";
-              };
+              content =
+                if encrypt then {
+                  type = "luks";
+                  name = "cryptroot";
+                  extraFormatArgs = [ "--type" "luks2" ];
+                  # Disko prompts for the fallback passphrase. Enroll the key
+                  # separately with systemd-cryptenroll so that slot survives.
+                  settings.crypttabExtraOpts = [ "fido2-device=auto" ];
+                  content = pv;
+                } else pv;
             };
           };
         };
@@ -54,6 +66,7 @@ in
         root_vg = {
           type = "lvm_vg";
           lvs = {
+            swap = lib.mkIf encrypt swap;
             root = {
               size = "100%FREE";
               content = {

@@ -33,19 +33,7 @@
     '';
   };
 
-  # Enable the required kernel module for NAT traversal
-  boot.kernel.sysctl = lib.mkIf (config.services.tailscale.useRoutingFeatures == "server") {
-    "net.ipv4.ip_forward" = 1;
-    "net.ipv6.conf.all.forwarding" = 1;
-  };
-
-  # Open firewall ports for Tailscale
-  networking.firewall = {
-    # Allow Tailscale traffic
-    allowedUDPPorts = lib.mkIf (config.services.tailscale.useRoutingFeatures == "server") [ 41641 ];
-    # Trust the Tailscale interface
-    trustedInterfaces = [ "tailscale0" ];
-  };
+  networking.firewall.trustedInterfaces = [ "tailscale0" ];
 
   # Ensure tailscale package is available in system
   environment.systemPackages = with pkgs; [

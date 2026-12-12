@@ -28,11 +28,6 @@ in
       owner = config.mainUser;
     });
 
-  services.tailscale = {
-    useRoutingFeatures = "server";
-    extraUpFlags = lib.mkAfter [ "--advertise-exit-node" ];
-  };
-
   imports =
     with self.nixosModules;
     [

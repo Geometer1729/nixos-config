@@ -2,7 +2,6 @@
 {
   specialisation.rescue.configuration = {
     system.nixos.tags = [ "rescue" ];
-    boot.initrd.systemd.emergencyAccess = true;
 
     # Disable home-manager entirely
     systemd.services."home-manager-${config.mainUser}".enable = lib.mkForce false;
@@ -20,9 +19,8 @@
       htop
     ];
 
-    # Root TTY auto-login, no display manager
+    # Use a TTY login instead of the display manager.
     services.greetd.enable = lib.mkForce false;
     services.xserver.displayManager.lightdm.enable = lib.mkForce false;
-    services.getty.autologinUser = lib.mkForce "root";
   };
 }

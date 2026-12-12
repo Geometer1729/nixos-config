@@ -60,6 +60,13 @@ in
     };
   };
 
+  # The always-on host is the fleet's only exit node.
+  services.tailscale = {
+    useRoutingFeatures = "server";
+    openFirewall = true;
+    extraUpFlags = [ "--advertise-exit-node" ];
+  };
+
   systemd.services.tailscale-reset-prefs = {
     description = "Apply declarative Tailscale preferences";
     script = ''

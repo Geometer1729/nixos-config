@@ -54,14 +54,11 @@ in
       };
 
       options = {
-        # Listen on local network for faster sync (Tailscale)
-        localAnnounceEnabled = true;
-        # Also use global discovery
-        globalAnnounceEnabled = true;
-        # Enable NAT traversal
-        natEnabled = true;
-        # Use relay servers as fallback
-        relaysEnabled = true;
+        # Connect directly to the explicit tailnet peers above.
+        localAnnounceEnabled = false;
+        globalAnnounceEnabled = false;
+        natEnabled = false;
+        relaysEnabled = false;
       };
     };
   };

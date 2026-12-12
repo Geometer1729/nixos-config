@@ -7,6 +7,13 @@ in
 
   networking.hostName = "durin";
   machine.hasGui = true;
+  services.openssh.openFirewall = true;
+
+  # Only the fixed desktop has a trusted physical console.
+  specialisation.rescue.configuration = {
+    boot.initrd.systemd.emergencyAccess = true;
+    services.getty.autologinUser = "root";
+  };
   networking.interfaces.enp4s0.wakeOnLan.enable = true;
   slopfactory.address = "10.8.0.3";
   amd = true;

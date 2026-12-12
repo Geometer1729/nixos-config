@@ -1,12 +1,13 @@
-{ config, ... }:
+{ config, lib, ... }:
 let
   keys = import ../../ssh-authorized-keys.nix;
 in
 {
   services.openssh = {
     enable = true;
-    # Keys only. Keyboard-interactive is a password login through PAM, and port
-    # 22 is open on every network.
+    # tailscale0 is trusted; opt in to off-tailnet recovery per host.
+    openFirewall = lib.mkDefault false;
+    # Keyboard-interactive would also allow password login through PAM.
     settings.PasswordAuthentication = false;
     settings.KbdInteractiveAuthentication = false;
   };
