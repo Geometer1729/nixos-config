@@ -10,6 +10,12 @@ in
   drive = "/dev/nvme0n1";
   nix.settings.max-jobs = 12;
 
+  # Let the NixOS firewall handle tailscale0. Otherwise tailscaled accepts
+  # unsolicited UDP 41641 before our firewall and installs forwarding rules.
+  services.tailscale.extraUpFlags = [ "--netfilter-mode=off" ];
+  # Docker needs IPv4 forwarding, but only its explicit rules should allow it.
+  networking.firewall.extraCommands = "ip46tables -P FORWARD DROP";
+
   # The 500 MiB ESP must fit default/rescue initrds and the next update.
   boot.loader.grub.configurationLimit = lib.mkForce 3;
 
