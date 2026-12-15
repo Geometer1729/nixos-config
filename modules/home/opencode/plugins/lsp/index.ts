@@ -12,6 +12,7 @@ import { constants } from "node:fs"
 import { access, readFile, readdir } from "node:fs/promises"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
+import { stripVTControlCharacters } from "node:util"
 
 import { Plugin } from "@opencode/plugin"
 
@@ -71,6 +72,8 @@ class TimeoutError extends Error {}
 
 // Servers come from each project's dev shell, so a project without one has none; that is not a failure.
 class NotInstalledError extends Error {}
+
+class BlockedEnvrcError extends Error {}
 
 interface ClientEntry {
   idleTimer?: NodeJS.Timeout
@@ -145,11 +148,16 @@ function capture(
 async function direnvChanges(
   cwd: string,
   env: NodeJS.ProcessEnv,
-): Promise<{ changes: Record<string, unknown>; error?: string }> {
+): Promise<{ changes: Record<string, unknown>; error?: string; blocked?: string }> {
   const result = await capture("direnv", ["export", "json"], cwd, { ...env, DIRENV_NO_TMUX_RENAME: "1" })
-  if (result.error !== undefined) return { changes: {}, error: result.error }
+  const blocked = /^direnv: error (\/.*) is blocked\. Run `direnv allow` to approve its content$/m.exec(
+    stripVTControlCharacters(result.error ?? ""),
+  )?.[1]
+  if (result.error !== undefined && !blocked) return { changes: {}, error: result.error }
   try {
-    return { changes: result.stdout ? (JSON.parse(result.stdout) as Record<string, unknown>) : {} }
+    // Even a blocked export emits the changes that unload the previous project's environment.
+    const changes = result.stdout ? (JSON.parse(result.stdout) as Record<string, unknown>) : {}
+    return blocked ? { changes, blocked } : { changes }
   } catch {
     return { changes: {}, error: "direnv returned invalid JSON" }
   }
@@ -162,6 +170,10 @@ function cargoWorkspace(crate: string): Promise<string> {
   const located = (async () => {
     const loaded = await direnvChanges(crate, globalThis.process.env)
     // Retry next time: `direnv allow` doesn't restart OpenCode, and the server can't start until then anyway.
+    if (loaded.blocked) {
+      cargoWorkspaces.delete(crate)
+      return crate
+    }
     if (loaded.error !== undefined) cargoWorkspaces.delete(crate)
     const env = applyEnvironment(globalThis.process.env, loaded.changes)
     const args = ["locate-project", "--workspace", "--message-format", "plain"]
@@ -344,6 +356,7 @@ function rpc(server: Server, root: string, env: NodeJS.ProcessEnv, onStop: () =>
 
 async function start(server: Server, root: string, onStop: () => void): Promise<Client> {
   const loaded = await direnvChanges(root, globalThis.process.env)
+  if (loaded.blocked) throw new BlockedEnvrcError(`${loaded.blocked} is blocked; run direnv allow there if trusted`)
   if (loaded.error) throw new Error(`Failed to load the project direnv environment: ${loaded.error}`)
   const changes = loaded.changes
   const env = {
@@ -659,6 +672,10 @@ export default Plugin.define({
     await ctx.shell.hook("create.before", async (invocation) => {
       const loaded = await direnvChanges(invocation.cwd, invocation.env)
       if (loaded.error) throw new Error(`Failed to load the shell direnv environment: ${loaded.error}`)
+      if (loaded.blocked) {
+        // The shell hook has no tool-call ID. Write to this command's stderr so concurrent shells get their own notice.
+        invocation.command = `printf '%s\\n' 'The .envrc is blocked; running without it. Run direnv allow here if trusted.' >&2\n${invocation.command}`
+      }
       for (const [key, value] of Object.entries(loaded.changes)) {
         if (value === null) delete invocation.env[key]
         else invocation.env[key] = String(value)
@@ -744,7 +761,7 @@ export default Plugin.define({
           if (message) messages.push(message)
         } catch (error: unknown) {
           // Reading a project's source needs none of its diagnostics; a change to it does.
-          if (error instanceof NotInstalledError && event.tool === "read") continue
+          if (event.tool === "read" && (error instanceof NotInstalledError || error instanceof BlockedEnvrcError)) continue
           messages.push(
             `LSP diagnostics unavailable for ${value}: ${error instanceof Error ? error.message : String(error)}`,
           )

@@ -310,6 +310,7 @@ let
     "rm -rf ${config.home.homeDirectory}/Code/flake-update-artifacts"
     "bash -n *"
     "direnv reload"
+    "direnv allow"
     "direnv status*"
     "opencode --help*"
     "opencode --version*"

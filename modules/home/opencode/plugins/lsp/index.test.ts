@@ -13,6 +13,7 @@ interface LspTool {
 }
 
 interface ShellInvocation {
+  command?: string
   cwd: string
   env: NodeJS.ProcessEnv
 }
@@ -130,7 +131,24 @@ test("shell environments retain the tmux guard after direnv rolls it back", asyn
   assert.equal(invocation.env.PROJECT_ENV, "loaded")
   assert.equal(invocation.env.REMOVED, undefined)
   assert.equal(invocation.env.DIRENV_NO_TMUX_RENAME, "1")
+
+  const direnv = path.join(directory, "direnv")
+  await writeFile(direnv, blockedDirenv)
+  const blocked = { command: "pwd", cwd: directory, env: { PATH: directory, REMOVED: "old" } }
+  await shellHook(blocked)
+  assert.equal(blocked.env.REMOVED, undefined)
+  assert.match(blocked.command, /direnv allow/)
+  assert.ok(blocked.command.endsWith("\npwd"))
+
+  await writeFile(direnv, "#!/bin/sh\necho '{}'\necho 'project load failed' >&2\nexit 1\n")
+  await assert.rejects(async () => shellHook?.(blocked), /project load failed/)
 })
+
+const blockedDirenv = `#!/bin/sh
+printf '{"REMOVED":null}\\n'
+printf '\\033[31mdirenv: error %s/.envrc is blocked. Run \`direnv allow\` to approve its content\\033[0m\\n' "$PWD" >&2
+exit 1
+`
 
 test("idle language servers are shut down and terminated", async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), "opencode-lsp-test-"))
@@ -545,7 +563,7 @@ listen(({ id, method }) => {
 }
 
 test("a server no dev shell provides is reported as not installed, and only on changes", async (t) => {
-  const { directory } = await sandbox(t)
+  const { bin, directory } = await sandbox(t)
   const source = path.join(directory, "example.fake")
   await writeFile(source, "text\n")
   let afterHook: ((event: unknown) => Promise<void>) | undefined
@@ -583,6 +601,12 @@ test("a server no dev shell provides is reported as not installed, and only on c
   }
   assert.equal(await run("read"), "done")
   assert.match(String(await run("edit")), /^done\n\nLSP diagnostics unavailable for .*: opencode-lsp-test-missing-server is not installed for /)
+
+  await writeFile(path.join(bin, "direnv"), blockedDirenv)
+  assert.equal(await run("read"), "done")
+  assert.match(String(await run("edit")), /LSP diagnostics unavailable.*\.envrc is blocked.*direnv allow/)
+  await writeFile(path.join(bin, "direnv"), "#!/bin/sh\necho '{}'\n")
+  assert.match(String(await run("edit")), /opencode-lsp-test-missing-server is not installed/)
 })
 
 test("a file outside the session directory without root markers is its own root", async (t) => {
