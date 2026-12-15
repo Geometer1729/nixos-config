@@ -19,6 +19,15 @@ in
   # The 500 MiB ESP must fit default/rescue initrds and the next update.
   boot.loader.grub.configurationLimit = lib.mkForce 3;
 
+  # HACK: The ELAN 04F3:32AA sometimes reports clicks but no fingers after
+  # s2idle, even across a warm reboot. Trial disabling wake so hid-multitouch
+  # stops reporting during suspend and re-enables contacts on resume (task ca86d98d).
+  # Remove when: the failure recurs with wake disabled, or the pad survives
+  # a week of daily suspend/resume with wake enabled after a fix or replacement.
+  services.udev.extraRules = ''
+    ACTION=="add|bind", SUBSYSTEM=="i2c", KERNEL=="i2c-VEN_04F3:00", TEST=="power/wakeup", ATTR{power/wakeup}="disabled"
+  '';
+
   # NixOS-level wifi configuration
   wifi = {
     enable = true;
