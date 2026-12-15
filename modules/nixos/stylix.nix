@@ -1,7 +1,15 @@
 # Programs I want this to work for
 # vit (not really, needs a stylix module)
-{ lib, pkgs, ... }:
+{ flake, lib, pkgs, ... }:
 {
+  # Stylix's own pin is hidden by the tinted-tmux follows in flake.nix.
+  warnings =
+    let
+      lock = lib.importJSON (flake.inputs.stylix + "/flake.lock");
+    in
+    lib.optional ((lock.nodes.tinted-tmux.locked.rev or null) != "5d2c67f61ea7af36f16865ab6d541cdba41dc257")
+      "Stylix's tinted-tmux pin changed: drop the override in flake.nix if it includes tinted-theming/tinted-tmux#32";
+
   # Disable GNOME stylix target for all HM users - not using GNOME
   home-manager.sharedModules = [
     {
@@ -11,6 +19,7 @@
       # Remove when: Stylix's GTK target sets adw-gtk3-dark (or prefer-dark) itself for polarity = "dark".
       gtk.theme.name = lib.mkForce "adw-gtk3-dark";
       # HACK: adw-gtk3 6.x hard-codes --accent-bg-color to blue instead of following @accent_bg_color.
+      # Upstream: lassekongo83/adw-gtk3#336
       # Remove when: nixpkgs' adw-gtk3 (6.5 now) follows @accent_bg_color for --accent-bg-color.
       stylix.targets.gtk.extraCss = ''
         :root { --accent-bg-color: @accent_bg_color; --accent-fg-color: @accent_fg_color; }

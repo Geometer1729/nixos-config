@@ -27,15 +27,13 @@
     stylix.inputs.nixpkgs.follows = "nixpkgs";
     stylix.inputs.flake-parts.follows = "flake-parts";
     stylix.inputs.nur.follows = "nur";
-    # HACK: upstream tinted-tmux doesn't set tmux 3.8's dark-theme-*/light-theme-* colours
-    # (popups and menus were tmux's opaque grey), so Stylix follows our fork's
-    # tmux-3.8-theme branch, which sets them from the scheme. The branch never moves, so
-    # nothing notices the merge; Taskwarrior task 85384432 tracks dropping it.
+    # HACK: Stylix still pins tinted-tmux before tmux 3.8 theme colour support,
+    # leaving popups and menus opaque grey. Follow upstream until Stylix catches up.
     # Upstream: tinted-theming/tinted-tmux#32
-    # Remove when: tinted-theming/tinted-tmux#32 is merged and Stylix's release-26.11
-    # flake.lock pins a tinted-tmux rev containing it; then drop this input and the follows.
+    # Remove when: Stylix's flake.lock pins tinted-tmux at or after the merge
+    # of #32 (d75ac4e); then drop this input and the follows.
     tinted-tmux = {
-      url = "github:Geometer1729/tinted-tmux/tmux-3.8-theme";
+      url = "github:tinted-theming/tinted-tmux";
       flake = false;
     };
     stylix.inputs.tinted-tmux.follows = "tinted-tmux";
@@ -75,7 +73,7 @@
     # (run by `just update` and `flake-update`) moves each pin to.
     opencode-npm.url = "tarball+https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.5.1.tgz"; # npm: latest
     opencode-npm.flake = false;
-    browse-npm.url = "tarball+https://registry.npmjs.org/@opencode/browse-linux-x64/-/browse-linux-x64-0.3.1.tgz"; # npm: latest
+    browse-npm.url = "tarball+https://registry.npmjs.org/@opencode/browse-linux-x64/-/browse-linux-x64-0.4.0.tgz"; # npm: latest
     browse-npm.flake = false;
     opencode-mobile-notifications-npm.url = "tarball+https://registry.npmjs.org/opencode-mobile-notifications/-/opencode-mobile-notifications-0.1.2.tgz"; # npm: latest
     opencode-mobile-notifications-npm.flake = false;

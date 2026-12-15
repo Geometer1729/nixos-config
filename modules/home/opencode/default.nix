@@ -404,7 +404,7 @@ in
       # never as Home Manager symlinks in the config directory: the loader caches
       # canonical paths, so a retargeted symlink silently loses its registration
       # after a generation change and reload. checks/reload.mjs enforces this.
-      # Upstream: anomalyco/opencode#53763
+      # Upstream: anomalyco/opencode#53763, anomalyco/opencode#71083
       # Remove when: anomalyco/opencode#53763 is fixed in the deployed OpenCode.
       plugins = [
         {

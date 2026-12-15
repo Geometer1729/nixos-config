@@ -6,8 +6,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@opencode/client": "2.4.5",
-    "@opencode/plugin": "2.4.5",
+    "@opencode/client": "2.5.1",
+    "@opencode/plugin": "2.5.1",
     "@opentui/core": "0.8.4",
     "@opentui/solid": "0.8.4",
     "solid-js": "1.9.18"
@@ -18,7 +18,6 @@
     "typescript": "5.9.3"
   },
   "overrides": {
-    "cross-spawn": "7.1.2",
     "glob": "14.0.8"
   }
 }

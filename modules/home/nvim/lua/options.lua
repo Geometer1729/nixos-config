@@ -62,18 +62,6 @@ o.updatetime=1000 -- write swap files more frequently (default 4000ms)
 -- indent settings
 o.ai=true
 o.si=true
--- HACK: smartindent treats a line starting with # like a C #define and puts
--- Nix comments at column 0; cindent with these cinkeys gets them nearly right.
--- Remove when: Neovim's Nix indent (or a Nix indent plugin) indents comments
--- correctly with smartindent on.
-vim.api.nvim_create_autocmd({'FileType'},
-  { pattern = 'nix',
-    callback = function ()
-      o.si=false
-      o.cinkeys="0{,0},!^F,o,O,e"
-      o.cindent=true
-    end
-  })
 
 -- only one status bar
 o.laststatus=3

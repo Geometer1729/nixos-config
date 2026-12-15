@@ -38,7 +38,7 @@ fi
 
 # HACK: Tailscale SSH leaves XDG_RUNTIME_DIR unset, so systemctl --user can't
 # reach the client's user manager; set it by hand.
-# Upstream: tailscale/tailscale#15155
+# Upstream: tailscale/tailscale#15155, tailscale/tailscale#21758
 # Remove when: tailscale/tailscale#15155 is fixed in the tailscale every host runs.
 #
 # The real xdg-open is called by path because the client's own shell also sees

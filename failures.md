@@ -7,10 +7,10 @@ baseline for unchecked hosts or commands.
 
 This section is only for evaluation warnings in `nix flake check` or `nix build *` for this repo.
 
-Verified 2026-11-24 with full `nix flake check -L` and `nh os build` (update worktree,
-nixpkgs 0dc498b). Evaluation and check builds passed on x86_64-linux; the following findings remain:
+Verified 2026-12-15 with `nix flake check` and `nh os build` (nixpkgs 58ac2f0).
+All three hosts' `config.warnings` were empty. The following findings remain:
 
-- **Custom flake output**: `unknown flake output 'nixos-unified'` — an intentional framework output whose schema Nix's checker does not recognize. No configuration change is needed.
+- **Custom flake outputs**: `unknown flake output 'nixos-unified'` and, as of 2026-12-15, `unknown flake output 'pins'`. Nix's checker doesn't recognize the framework or image-digest output. Both are intentional and exercised by host builds; no change needed.
 - **Omitted systems**: `The check omitted these incompatible systems: aarch64-darwin, aarch64-linux, x86_64-darwin` — the framework advertises four platforms by default. Decide whether to narrow the supported systems to x86_64-linux or validate the other platforms with `--all-systems`.
 
 - **Nix database contention during concurrent evaluations**: the 2026-09-20 flake check warned `SQLite database '/nix/var/nix/db/db.sqlite' is busy`; the September 14 plugin checks reported the analogous warning for `…/.cache/nix/eval-cache-v6/….sqlite`. Both runs ultimately passed; the final update checks emitted only the two warnings above. Recheck if contention recurs without concurrent evaluations; no database repair or deletion was needed.
@@ -19,8 +19,8 @@ nixpkgs 0dc498b). Evaluation and check builds passed on x86_64-linux; the follow
 
 ## Flake checks
 
-- **Passed, 2026-11-24**: full `nix flake check -L` (nixpkgs 0dc498b), including all three host builds and the OpenCode plugin load/reload check. ISO build/boot and other advertised platforms remain unverified.
-- **Plugin-check npm warnings, newly recorded 2026-09-21**: `opencode-plugins-check` reports unknown environment config `nodedir` and deprecated transitive `node-domexception@1.0.0`, `glob@9.3.5`, and `glob@10.5.0`. Since 2026-10-03 it also reports `EBADENGINE`: `@opentui/core` (0.8.4; `@opencode/plugin` 2.4.1 since 2026-11-24) requires `node >=26.4.0` / `bun >=1.3.14`, but the check runs Node 24.22.3. Since 2026-11-24 it also lists deprecated `@opentelemetry/sdk-trace-base@2.8.0` and `@opentelemetry/sdk-trace-node@2.8.0`. Typecheck and all 113 tests pass; OpenCode loads plugins under its bundled Bun at runtime. Move the check to a satisfying runtime if Node-specific failures appear; otherwise follow the npm hook and dependency updates rather than suppressing the warnings.
+- **Passed, 2026-12-15**: `nix flake check` (58ac2f0), 449 checks including all three hosts. ISO build/boot and incompatible platforms unverified.
+- **Plugin-check npm warnings, 2026-12-15**: `opencode-plugins-check` with SDK 2.5.1 reports unknown `nodedir`, deprecated `node-domexception@1.0.0` and `EBADENGINE` (`@opentui/core` 0.8.4 requires Node ≥26.4.0 / Bun ≥1.3.14; check uses Node 24.22.3). Typecheck, 148 tests and bundled-Bun plugin reload passed. Move the check to a satisfying runtime if Node-specific failures appear.
 
 ## installer
 
@@ -30,7 +30,8 @@ nixpkgs 0dc498b). Evaluation and check builds passed on x86_64-linux; the follow
 ## durin (primary desktop, formerly am)
 
 ### Build and activation
-- **Passed, 2026-12-07**: `nh os build` and `just switch` to 26.11 (`dd3cfca`), last generation 730; power-outage reboot onto Linux 6.18.66, no failed system or user units.
+- **Passed, 2026-12-15**: `nh os build` and `just switch`, generation 758 (`92mdjc8h`, nixpkgs `58ac2f0`). Detached activation finished despite the OpenCode restart.
+- **Hex shutdown crash, 2026-12-15**: outgoing 3.6.1 dumped core in `wl_map_insert_at` / `wl_proxy_destroy` during activation. 3.8.1 started and reported dictation ready. Check next shutdown for recurrence (task 134).
 - **netconsole at activation/boot, newly recorded 2026-12-07**: `enp4s0 has no IPv4 address yet` when activation restarts dhcpcd alongside it (passed on its own retry), and `no MAC for 10.0.0.32 on enp4s0` after a boot while narvi, its receiver, is still down (both made `just switch` exit 4). Started fine once narvi was up. Consider ordering it after dhcpcd and retrying until the receiver answers.
 - **Initrd alternate-library warnings, newly recorded 2026-09-20**: `Couldn't satisfy dependency libcrypt.so.1` / `.so.1.1`, unchanged with systemd 260.5 (2026-10-17). The initrd builder checks each dlopen SONAME alternative separately. The actual old am and all three new host initrds contain byte-identical `libcrypt.so.2`; no missing password-hashing implementation was found. No workaround needed; follow upstream warning handling. Balrog's 6.18.54 initrd also passed its 2026-10-03 reboot check below.
 - **System-path collisions, newly recorded**: `pkgs.buildEnv` ignores duplicate PostgreSQL 18.6 `bin/postgres` and Xwayland/Xorg `protocol.txt` / `Xserver.1.gz`. The PostgreSQL service explicitly uses `postgresql-and-plugins` and is active; the global CLI selects the base package. X-server collisions concern documentation. Review duplicate package exposure if these warnings are to be eliminated.
@@ -49,7 +50,9 @@ nixpkgs 0dc498b). Evaluation and check builds passed on x86_64-linux; the follow
 - **Hypridle ScreenSaver cookie accounting, newly recorded 2026-09-23**: `No cookie in uninhibit` / `BUG THIS: inhibit locks < 0: -1` appeared after the idle-daemon restart. The same warnings occur on September 20 and 22, before the workload observer. Subsequent Brave Video Wake Lock acquire/release messages return the count to 1/0. Inspect Hypridle's cookie handling across client/daemon restarts; locking behavior during an unmatched release remains unverified.
 
 ### `health`
-Checked 2026-12-07 at 16:40 EST with `nix develop W -c health` on 26.11 (`dd3cfca`): no failed system or user units; exit 1 only from `remote-builds-health` (gimli, see Remote builds).
+Passed 2026-12-15: `nix develop -c health`, `92mdjc8h`; no failed units, two Syncthing peers.
+
+- **rasdaemon, first recorded 2026-12-15**: `Can't get traces from cxl:cxl_*` and `ras:reri_event` on activation and at the Dec 7 boot. Linux 6.18.66 lacks those events in `/sys/kernel/tracing/available_events`. MCE, memory failure and memory controller tracing are available. No indication of a hardware fault; recheck if CXL monitoring is needed.
 
 - **obexd**: `stat(/home/bbrian/phonebook/): No such file or directory` — bluetooth phonebook directory doesn't exist, cosmetic
 - **kvm_amd**: `SVM not supported by CPU <n>` — hardware doesn't support nested virtualization. When activation restarts `systemd-modules-load`, the same cause also logs `Failed to insert module 'kvm_amd': Operation not supported` (2026-10-03).
@@ -61,21 +64,20 @@ Checked 2026-12-07 at 16:40 EST with `nix develop W -c health` on 26.11 (`dd3cfc
 - **Bluetooth HFP SDP**: `Unable to get Hands-Free Voice gateway SDP record: Host is down` — Bluetooth device/service availability noise
 
 ### `vim-health`
-Rechecked 2026-11-24 on system `idrpvf5h…` (nixpkgs 0dc498b); the following existing warnings remain.
+Rechecked 2026-12-15 on `92mdjc8h`.
 
 - **WARNING**: render-markdown LaTeX helpers `utftex` and `latex2text` are absent
-- **WARNING**: Neovim 0.12.7 is available while the configured nixpkgs package is 0.12.6
+- **WARNING**: Neovim 0.13.0 is available; stable packages 0.12.7. Follow nixpkgs.
 - **WARNING**: `yaml.docker-compose`, `yaml.gitlab`, and `yaml.helm-values` unknown filetypes — upstream LSP config advertises filetypes not known to this Neovim runtime
 - **WARNING**: `biber is not executable!` — LaTeX bibliography tool, not installed globally (vimtex plugin check)
 
 ### `gnome-health`
-- Clean on 2026-11-24: `nix develop W -c health`, system `idrpvf5h…` (nixpkgs 0dc498b).
+- Clean on 2026-12-15: `nix develop -c health`, `92mdjc8h`.
 
 ## narvi (server, formerly balrog)
 
 ### Build and activation
-- **GitHub runner offline, 2026-12-12**: `just deploy switch narvi` activated `b6am7r6d…` but reported exit 4: `github-runner-cache-warmer.service` failed registration (`POST /actions/runner-registration` → HTTP 404). Also in the Dec 11 journal, before the exit-node change. Check registration credentials and boot DNS readiness (task `007d3962`).
-- **Passed, 2026-12-07**: `just deploy switch narvi` to 26.11 (`dd3cfca`), three times, all clean; the Foundry race below did not recur (Podman 6).
+- **GitHub runner offline since Dec 11**: `just deploy switch narvi gimli` on 2026-12-15 installed `0fgzgql5` despite activation failure. `github-runner-cache-warmer.service` got HTTP 404 on `POST /actions/runner-registration` before and after the reboot. At boot the network was unreachable; a retry after the GitHub API answered 200 still got 404. Check registration credentials and network readiness (task `007d3962`).
 - **Foundry startup-health race, moved from am**: Podman's transient `<container-id>-<suffix>.service` runs `healthcheck run` immediately after starting Foundry, returns 1 while health is `starting`, and can make NixOS activation exit 4. Reproduced during Balrog's September 26 activation and reboot, the 2026-10-03 completion switch, and the 2026-10-17 reboot (Podman 5.8.8; `degraded` until it cleared within about a minute). It did not appear at the 2026-11-13 reboot (Podman 5.8.9), but recurred on 2026-11-24 in both the `deploy switch` and the reboot (Podman 5.8.9); it cleared by itself within minutes. `deploy` (nh `--continue-on-activation-failure`, since 2026-12-02) still sets the boot profile when this happens, prints the failed unit and exits 0. Later timer probes cleared the failed state without a reset. Upstream tracks the same failure for all transient units as [nixpkgs #558533](https://github.com/NixOS/nixpkgs/issues/558533). Follow up on startup/readiness handling, or on that fix, rather than disabling the health check.
 
 ### FoundryVTT runtime
@@ -83,20 +85,20 @@ Rechecked 2026-11-24 on system `idrpvf5h…` (nixpkgs 0dc498b); the following ex
 - **License-verification startup message, newly recorded 2026-09-26**: `Software license verification failed` appeared on am before migration and Balrog after reboot. The browser initially reached `/license`, then reached `/auth`; the container is healthy. The message's cause is unverified; check licensing if it recurs or blocks world access. This predates the migration.
 
 ### `health`
-Checked 2026-11-24 at 12:22 EST with `nix develop W -c health narvi` on `16xs6w4x…` (nixpkgs 0dc498b, after reboot): no failed system or user units, root 24% used / 175 GiB available, and the Foundry auth-DNS boot error above. Exit 1 only because gimli was offline (Syncthing peer `3MB5CXC` disconnected; see Remote builds).
+2026-12-15: `nix develop -c health gimli narvi`, `0fgzgql5` after reboot. Exit 1 solely for the runner above; Foundry auth DNS error recurred, later container DNS and health passed. No failed user units; disk and Syncthing passed.
 
 - **D-Bus duplicate service names, newly recorded on Balrog**: boot journal reports duplicate dconf and systemd service names, matching the desktop hosts' existing warning class. Review duplicate service exports if eliminating the noise.
 
 ### `vim-health`
-Rechecked 2026-11-24 with `health narvi` on `16xs6w4x…` (headless server); unchanged.
+Rechecked 2026-12-15 with `health gimli narvi` on `0fgzgql5` (headless).
 
-- **WARNING**: `utftex`/`latex2text` absent, Neovim 0.12.7 available, `yaml.*` unknown filetypes, `biber is not executable!`, and `No clipboard tool found`: same as gimli
+- **WARNING**: `utftex`/`latex2text` absent, Neovim 0.13.0 available, `yaml.*` unknown filetypes, `biber is not executable!`, and `No clipboard tool found`: same as gimli
 
 ### `gnome-health`
-- Clean on 2026-11-24: `health narvi`, system `16xs6w4x…`.
+- Clean on 2026-12-15: `health gimli narvi`, `0fgzgql5`.
 
 ### Post-deployment boot checks
-- **Update reboot passed, 2026-12-07**: Linux 6.18.66, current = booted 26.11 system, no failed units, foundryvtt healthy, nginx 200. Before that, the power outage left narvi down longer than durin.
+- **2026-12-15**: booted = current = default `0fgzgql5`, Linux 6.18.67, nginx 200, Foundry healthy. `systemctl --failed`: GitHub runner only (above).
 - **Foundry checks passed, 2026-09-26**: rebooted into expected active/booted/default `c42xf9x…`; original image/version 13.351.0, persistent data/image mounts, data-content checksum comparison, LAN HTTP, and no failed system or user units verified after the startup-health transient cleared.
 - **Storage checks passed, 2026-09-21 at 16:59 EDT**: `ssh balrog sudo -n systemctl reboot`; new boot ID, expected active/default `r7v1p7f…`, Linux 6.18.52, zero failed system units, persisted SMART state, unchanged scrub-result hash/timer timestamp, and active monitoring verified. Alert delivery to am also passed after reboot.
 - **Secrets/sync boot checks passed, 2026-09-21 at 20:52 EDT**: rebooted into expected active/booted/default `xhsxkk6…`, Linux 6.18.52. Both SOPS steps imported only the persisted user SSH key, expected secrets were readable, automatic Taskwarrior sync succeeded at 20:48 EDT without corrective activation, and system/user failed-unit lists were empty.
@@ -107,7 +109,8 @@ Rechecked 2026-11-24 with `health narvi` on `16xs6w4x…` (headless server); unc
 ## gimli (laptop, formerly torag)
 
 ### Build and activation
-- **Passed, 2026-12-07**: `deploy switch` to 26.11 (`dd3cfca`), final generation `saf3c0n4…`; rebooted onto Linux 6.18.66 between deploys; no failed system or user units.
+- **Passed, 2026-12-15**: `just deploy switch narvi gimli`, `dfnm9sz1`. No reboot.
+- **Hex shutdown crash, 2026-12-15**: same 3.6.1 Wayland stack as Durin, PID 3687. 3.8.1 started successfully (task 134).
 
 ### Network
 - **Wi-Fi beacon loss, newly recorded 2026-11-24, recurred 2026-12-07** (after a power outage: offline, then reachable, then `tailscale ping` timing out over a relay mid-health and mid-deploy): on `moria` at 5785 MHz, gimli dropped four times between 11:47 and 12:39 EST, each after `iwlwifi 0000:00:14.3: missed beacons exceeds threshold, but receiving data. Stay connected, Expect bugs.`, `CTRL-EVENT-BEACON-LOSS` and `CTRL-EVENT-DISCONNECTED … reason=4 locally_generated=1`; reconnects sometimes got `deauthenticated … while associating (Reason: 1=UNSPECIFIED)`. Tailscale had lost gimli from about 21:20 the evening before. Not the lock screen (drop times don't match) and not suspend (only two real suspends that day, both idle with no hold; keep-awake blocked a third). Cause unknown: AP/RF on channel 157, iwlwifi power save/firmware, or Bluetooth coexistence. Next: per-day history of the missed-beacon lines, the AP's channel, a `power_save off` test.
@@ -124,7 +127,9 @@ Hyprlock restart/activation survival, idle locking, password unlock, suspend/res
 - **Terminal restore timeout, newly recorded 2026-09-21**: `restore-terminals.service` failed at 16:44:59 EDT during Home Manager activation and again at 17:00:05 after reboot with `Timed out waiting for tmux-resurrect to restore terminal sessions`. Inspect its saved-session/readiness checks; this is a user-service failure even when the system-level `systemctl --failed` is clean.
 
 ### `health`
-Checked 2026-11-13 at 09:41 EST with `nix develop W -c health gimli narvi`, system `7lcgzjhj…` (nixpkgs ac588ef, after reboot): exit 0, no failed system or user units, root 35% used / 616 GiB available, `/boot` 61% / 197 MiB free, two Syncthing peers. The Dependabot bad-token failure is resolved: `gh auth status` is valid and `check-dependabot-alerts` has finished successfully since 2026-11-12 16:12. Earlier intermittent conditions remain unverified.
+Gimli passed 2026-12-15: `nix develop -c health gimli narvi`, `dfnm9sz1`. No failed units; disk and both Syncthing peers OK.
+
+- **During activation, 2026-12-15**: `task-import` could not resolve narvi, then succeeded at 15:41 EST; check DNS if it persists. The manual sleep inhibitor logged the same TERM as Durin's workload hold. `dhcpcd -U` warned `/etc/dhcpcd.conf: No such file or directory` (NixOS passes a store config to the daemon) but returned DNS data; revisit if captive-browser loses DNS.
 
 - **iwlwifi association retry at boot, newly recorded 2026-11-13**: `iwlwifi 0000:00:14.3: Not associated and the session protection is over already...` twice (09:38:12, 09:38:14) during the first association after the reboot. Wi-Fi came up (10.0.0.7, signal −52 dBm) and SSH/Tailscale worked. The driver logs this when an association attempt outlives its time slot; the cause of the retry is unknown. Recheck if gimli is slow to get online after boot or resume.
 
@@ -135,23 +140,25 @@ Checked 2026-11-13 at 09:41 EST with `nix develop W -c health gimli narvi`, syst
 - **D-Bus/menu activation noise, newly recorded on torag**: duplicate accessibility, Blueman, dconf, and portal service names, plus `plasma-apply-lookandfeel` reporting `"applications.menu" not found`. These match am's existing findings; activation succeeds with zero failed units. Review duplicate service exports and the one-shot menu lookup if eliminating the noise.
 
 ### `vim-health`
-Rechecked 2026-11-13 with `nix develop W -c health gimli narvi`, system `7lcgzjhj…` (nixpkgs ac588ef). The existing warnings remain.
+Rechecked 2026-12-15 with `nix develop -c health gimli narvi`, `dfnm9sz1`.
 
 - **WARNING**: render-markdown LaTeX helpers `utftex` and `latex2text` are absent
-- **WARNING**: Neovim 0.12.7 is available while the configured nixpkgs package is 0.12.6
+- **WARNING**: Neovim 0.13.0 is available; stable packages 0.12.7. Follow nixpkgs.
 - **WARNING**: `yaml.docker-compose`, `yaml.gitlab`, and `yaml.helm-values` unknown filetypes — upstream LSP config advertises filetypes not known to this Neovim runtime
 - **WARNING**: `No clipboard tool found` — observed in the SSH-launched headless check; GUI-session clipboard behavior was not exercised
 - **WARNING**: `biber is not executable!` — same as am
 
 ### `gnome-health`
-- Clean on 2026-11-13: `nix develop W -c health gimli narvi`, system `7lcgzjhj…` (nixpkgs ac588ef).
+- Clean on 2026-12-15: `health gimli narvi`, `dfnm9sz1`.
 
 ## Remote builds (`remote-builds-health`)
-- **Passed 16/16, 2026-12-07** (`health gimli` from durin after the last gimli deploy): all builds and signed cache transfers between durin, narvi (cache now harmonia) and gimli. The run before it caught gimli → durin builds failing with `Bad owner or permissions on /run/secrets/ssh-hosts` (root's ssh config Included bbrian's secret; from `0eac3e3`); fixed in `modules/home/ssh`.
+- **Passed 16/16, 2026-12-15**: `nix develop -c health` and `nix develop -c health gimli narvi` from durin, including both remote builds and all signed cache transfers.
 
 ## Update tooling
 
 Newly recorded 2026-09-12 during the update; recovered coverage and raw evidence are documented in `update-reports/2026-09-12.md`.
+
+- **2026-12-15**: `flake-changelog` missed Browse's npm change; retry backup already included two updated inputs. Compared against the committed lock (task 132). `hacks --json` duplicated the hyperlink marker over the adjacent Bun workaround; reviewed source (task 133). Narvi lacks `fwupdmgr`; standalone `fwupdtool` with fresh LVFS metadata worked (task 127).
 
 - **Prebuilt-system rebuild invocation, newly recorded 2026-10-09**: `nixos-rebuild test --sudo --store-path <system>` failed before activation with `file 'nixos-config' was not found in the Nix search path`, while evaluating `config.system.build.nixos-rebuild` from `<nixpkgs/nixos>`. The normal `--flake .#am` invocation passed. Inspect the CLI's re-exec handling for `--store-path`; this failure did not change the active system.
 - **Suppressed package-extraction errors**: `nixpkgs-changelog` silently continued after the Linearis version assertion prevented Home Manager evaluation (231 rather than 408 package names). Recurred 2026-11-13: the `linearis` source moved to `2026.9.0-next.3` while `linearis-npm` was pinned to `next.1`, so `config-packages.txt` had 243 names and lacked Home Manager packages (lazygit, gh, syncthing, Signal, Element, Chrome, Claude Code); those commits were classified in the exhaustive unmatched batches instead. Fix individual evaluation error reporting and inventory coverage; the current extractor omits some profiles and option-injected dependencies. Each update has repaired the pin and reviewed the complete commit range independently.

@@ -1,7 +1,7 @@
 _:
 final: prev: {
-  # Keep extra runtime libs for PrismLauncher and launched instances. Remove
-  # entries once upstream packages the required runtime libs by default.
+  # HACK: PrismLauncher's runtime library path lacks libraries needed by mods.
+  # Remove when: nixpkgs' PrismLauncher includes libvlc and nss in runtimeLibs.
   prismlauncher = prev.prismlauncher.override {
     additionalLibs = [
       final.libvlc # Required for watermedia mod
