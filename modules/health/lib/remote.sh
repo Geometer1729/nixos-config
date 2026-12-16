@@ -5,6 +5,6 @@ run_remote() {
   local host=$1 program
   program=$(readlink -f "$2")
   shift 2
-  nix copy --substitute-on-destination --to "ssh://bbrian@$host" "${program%/bin/*}"
-  ssh -o BatchMode=yes "bbrian@$host" "${program@Q} ${*@Q}"
+  nix copy --substitute-on-destination --to "ssh://$host" "${program%/bin/*}"
+  ssh -o BatchMode=yes "$host" "${program@Q} ${*@Q}"
 }

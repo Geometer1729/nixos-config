@@ -2,7 +2,7 @@
 # notifications that originate on it, over an SSH-forwarded peer session bus.
 { config, lib, osConfig, pkgs, ... }:
 let
-  desktops = [ "durin" "gimli" ];
+  desktops = lib.attrNames (lib.filterAttrs (_: host: host.desktop) (import ../../../fleet.nix));
   peers = lib.remove osConfig.networking.hostName desktops;
 
   notify-sync = pkgs.writers.writePython3Bin "notify-sync"
@@ -12,7 +12,7 @@ let
     }
     (builtins.readFile ./notify-sync.py);
 
-  # bbrian has the same uid everywhere, so the peer's bus is at our own %t/bus.
+  # The user has the same uid everywhere, so the peer's bus is at our own %t/bus.
   socket = peer: "%t/notify-sync-${peer}.bus";
 
   units = peer: {

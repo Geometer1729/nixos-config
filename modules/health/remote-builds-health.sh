@@ -1,12 +1,17 @@
-# Test the distributed builders and binary caches shared by durin, narvi, and gimli.
-# The test is orchestrated from durin because it is the remote builder and one cache source.
+# Test the distributed builder and binary caches shared by the fleet (fleet.nix,
+# passed in as FLEET_HOSTS, FLEET_BUILDER and FLEET_CACHES). The test is
+# orchestrated from the builder.
 # shellcheck shell=bash
 
 set -euo pipefail
 
-BUILDER="durin"
-CLIENTS=(narvi gimli)
-HOSTS=(durin narvi gimli)
+BUILDER=$FLEET_BUILDER
+read -ra HOSTS <<<"$FLEET_HOSTS"
+read -ra CACHES <<<"$FLEET_CACHES"
+CLIENTS=()
+for host in "${HOSTS[@]}"; do
+  [ "$host" = "$BUILDER" ] || CLIENTS+=("$host")
+done
 FAILURES=0
 
 if [ "$(uname -n)" != "$BUILDER" ]; then
@@ -28,7 +33,8 @@ run_on() {
   if [ "$host" = "$BUILDER" ]; then
     "$@"
   else
-    ssh -o BatchMode=yes -o ConnectTimeout=10 "bbrian@$host" "$@"
+    # Quoted, since ssh joins its arguments into one remote command line.
+    ssh -o BatchMode=yes -o ConnectTimeout=10 "$host" "${@@Q}"
   fi
 }
 
@@ -36,7 +42,7 @@ test_remote_builder() {
   local client=$1 token output
   token="${client}-builder-test-$(date +%s)-$$"
 
-  if output=$(ssh -o BatchMode=yes -o ConnectTimeout=10 "bbrian@$client" "
+  if output=$(ssh -o BatchMode=yes -o ConnectTimeout=10 "$client" "
     path=\$(nix build -L --no-link --print-out-paths --max-jobs 0 --impure --expr '
       derivation {
         name = \"$token\";
@@ -59,29 +65,16 @@ test_remote_builder() {
   fi
 }
 
-build_local_path() {
-  local token=$1
-  nix build --builders "" --no-link --print-out-paths --impure --expr "
+# A fresh path built on (and so signed by) the host itself.
+build_path_on() {
+  local host=$1 token=$2
+  run_on "$host" nix build --builders '' --no-link --print-out-paths --impure --expr "
     derivation {
       name = \"$token\";
       builder = \"/bin/sh\";
       args = [\"-c\" \"echo $token > \\\$out\"];
       system = \"x86_64-linux\";
     }
-  "
-}
-
-build_remote_local_path() {
-  local host=$1 token=$2
-  ssh -o BatchMode=yes -o ConnectTimeout=10 "bbrian@$host" "
-    nix build --builders '' --no-link --print-out-paths --impure --expr '
-      derivation {
-        name = \"$token\";
-        builder = \"/bin/sh\";
-        args = [\"-c\" \"echo $token > \\\$out\"];
-        system = \"x86_64-linux\";
-      }
-    '
   "
 }
 
@@ -122,7 +115,7 @@ echo
 
 echo "HTTP cache endpoints"
 for client in "${HOSTS[@]}"; do
-  for cache in durin narvi; do
+  for cache in "${CACHES[@]}"; do
     if run_on "$client" curl -fsS --retry 2 --connect-timeout 5 "http://$cache:5000/nix-cache-info" >/dev/null 2>&1; then
       pass "$client can reach $cache cache"
     else
@@ -133,32 +126,17 @@ done
 echo
 
 echo "Signed cache transfers"
-durin_token="durin-cache-test-$(date +%s)-$$"
-narvi_token="narvi-cache-test-$(date +%s)-$$"
-durin_path=""
-narvi_path=""
-
-if durin_path=$(build_local_path "$durin_token"); then
-  pass "created a fresh signed path on durin"
-else
-  fail "could not create a cache test path on durin"
-fi
-
-if narvi_path=$(build_remote_local_path narvi "$narvi_token"); then
-  pass "created a fresh signed path locally on narvi"
-else
-  fail "could not create a cache test path locally on narvi"
-fi
-
-if [ -n "$durin_path" ]; then
-  test_cache_copy durin narvi "http://durin:5000" "$durin_path" "$durin_token"
-  test_cache_copy durin gimli "http://durin:5000" "$durin_path" "$durin_token"
-fi
-
-if [ -n "$narvi_path" ]; then
-  test_cache_copy narvi durin "http://narvi:5000" "$narvi_path" "$narvi_token"
-  test_cache_copy narvi gimli "http://narvi:5000" "$narvi_path" "$narvi_token"
-fi
+for cache in "${CACHES[@]}"; do
+  token="$cache-cache-test-$(date +%s)-$$"
+  if path=$(build_path_on "$cache" "$token"); then
+    pass "created a fresh signed path on $cache"
+    for client in "${HOSTS[@]}"; do
+      [ "$client" = "$cache" ] || test_cache_copy "$cache" "$client" "http://$cache:5000" "$path" "$token"
+    done
+  else
+    fail "could not create a cache test path on $cache"
+  fi
+done
 
 echo
 if [ "$FAILURES" -eq 0 ]; then

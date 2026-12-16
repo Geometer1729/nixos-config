@@ -6,7 +6,6 @@ in
 {
 
   networking.hostName = "durin";
-  machine.hasGui = true;
   services.openssh.openFirewall = true;
 
   # Only the fixed desktop has a trusted physical console.

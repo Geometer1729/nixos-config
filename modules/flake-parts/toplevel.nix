@@ -1,5 +1,5 @@
 # Top-level flake glue to get our configuration working
-{ inputs, self, ... }:
+{ inputs, lib, self, ... }:
 
 {
   imports = [
@@ -13,11 +13,10 @@
     # Enables 'nix run' to activate.
     packages.default = self'.packages.activate;
 
-    # Config validation lives in each module's `home.checks`, which these builds include.
-    checks = {
-      nixos-durin = self.nixosConfigurations.durin.config.system.build.toplevel;
-      nixos-narvi = self.nixosConfigurations.narvi.config.system.build.toplevel;
-      nixos-gimli = self.nixosConfigurations.gimli.config.system.build.toplevel;
-    };
+    # Every fleet machine's system (fleet.nix). Config validation lives in each
+    # module's `home.checks`, which these builds include.
+    checks = lib.mapAttrs'
+      (name: _: lib.nameValuePair "nixos-${name}" self.nixosConfigurations.${name}.config.system.build.toplevel)
+      (import ../../fleet.nix);
   };
 }

@@ -1,21 +1,12 @@
 { lib, config, osConfig, ... }:
 let
-  # Device configuration - add your device IDs here
-  # Get device ID by running: syncthing device-id
-  devices = {
-    durin = {
-      id = "YFC525D-GUV3HTC-EPRRNPY-CRYYQCG-ANDWVZY-TXQAP36-GXQSB2J-YPJYEAF";
-      addresses = [ "tcp://durin:22000" ];
-    };
-    gimli = {
-      id = "3MB5CXC-4FO3G2D-YH4PF6X-DY2IGTN-R4YB5RI-GZPTKAK-K6IKHOQ-QBBWNQG";
-      addresses = [ "tcp://gimli:22000" ];
-    };
-    narvi = {
-      id = "DDE5AJ4-F7PSE7K-2Z7ZDQG-IBYGAMD-K2YIQ6X-POQJQZF-46SQ5MN-KZPHTAZ";
-      addresses = [ "tcp://narvi:22000" ];
-    };
-  };
+  # Every fleet machine's Syncthing, reached by name over the tailnet (fleet.nix).
+  devices = builtins.mapAttrs
+    (name: host: {
+      id = host.syncthing;
+      addresses = [ "tcp://${name}:22000" ];
+    })
+    (import ../../../fleet.nix);
 
   # Remove current machine from device list
   otherDevices = lib.filterAttrs (name: _: name != osConfig.networking.hostName) devices;

@@ -123,12 +123,12 @@ let
   permissionRules = import ./permissions.nix { inherit config; };
   # Every auto-mode decision, for opencode-auto-log.
   autoModeLog = "${config.xdg.stateHome}/opencode/auto-mode.jsonl";
-  # opencode-remote's zsh completion: the machines other than this one, and
+  # opencode-remote's zsh completion: the fleet's other machines, and
   # slopfactory where this host has its WireGuard tunnel (modules/nixos/slopfactory.nix).
   remoteCompletion = pkgs.writeTextDir "share/zsh/site-functions/_opencode-remote"
     (builtins.replaceStrings [ "@hosts@" "@jq@" ]
       [
-        (lib.concatStringsSep " " (lib.remove osConfig.networking.hostName [ "durin" "gimli" "narvi" ]
+        (lib.concatStringsSep " " (lib.remove osConfig.networking.hostName (lib.attrNames (import ../../../fleet.nix))
           ++ lib.optional (osConfig.slopfactory.address != null) "slopfactory"))
         (lib.getExe pkgs.jq)
       ]

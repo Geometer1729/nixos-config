@@ -53,9 +53,7 @@ fmt:
 
 # Clean old generations (keep 3)
 clean:
-  ssh durin nh clean all --keep 3 --optimise
-  ssh gimli nh clean all --keep 3 --optimise
-  ssh narvi nh clean all --keep 3 --optimise
+  for host in $(nix eval --raw --file "{{flake}}/fleet.nix" --apply 'f: toString (builtins.attrNames f)'); do ssh "$host" nh clean all --keep 3 --optimise; done
 
 # Garbage collect Nix store
 gc:

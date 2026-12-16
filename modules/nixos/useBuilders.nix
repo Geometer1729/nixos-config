@@ -1,31 +1,29 @@
-{ config, ... }:
+{ config, lib, ... }:
+let
+  fleet = import ../../fleet.nix;
+in
 {
   sops.secrets.nix-builder-key.sopsFile = ./secrets/${config.networking.hostName}.yaml;
 
+  assertions = [{
+    assertion = fleet.${config.networking.hostName} or { } ? builderKey;
+    message = "useBuilders: give ${config.networking.hostName} a builderKey in fleet.nix, the public half of its nix-builder-key secret";
+  }];
+
   nix = {
-    settings = {
-      builders-use-substitutes = true;
-      # Add durin as a substitute server, after cache.nixos.org (priority 40)
-      substituters = [ "http://durin:5000?priority=50&retry-attempts=1" ];
-      trusted-substituters = [ "http://durin:5000?priority=50&retry-attempts=1" ];
-      trusted-public-keys = [ "am:Z8PSUn37U1JU2UXWxnfHPpMQDrCcXa3oLMvNCVPUz5s=" ];
-    };
+    settings.builders-use-substitutes = true;
     distributedBuilds = true;
-    buildMachines = [
-      {
-        hostName = "durin";
+    # The fleet's builders (fleet.nix). Their host keys are in programs.ssh.knownHosts.
+    buildMachines = lib.mapAttrsToList
+      (name: host: {
+        hostName = name;
         protocol = "ssh-ng";
-        publicHostKey = "c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUtwTGEwcW53ektTMkF1NlZrcmZEOFlvN1U5dWRzUkpNaHpEQnhFdjZmeDAgcm9vdEBhbQo=";
         sshKey = config.sops.secrets.nix-builder-key.path;
         sshUser = "nix-ssh";
         system = "x86_64-linux";
-        # Match exactly what the builder machine supports
-        supportedFeatures = [ "benchmark" "big-parallel" "kvm" "nixos-test" ];
+        inherit (host.builder) supportedFeatures maxJobs speedFactor;
         mandatoryFeatures = [ ];
-        # Increase speed setting to prefer remote builder
-        speedFactor = 2;
-        maxJobs = 12;
-      }
-    ];
+      })
+      (lib.filterAttrs (name: host: host ? builder && name != config.networking.hostName) fleet);
   };
 }

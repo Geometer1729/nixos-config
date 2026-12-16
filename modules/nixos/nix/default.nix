@@ -1,4 +1,12 @@
 { flake, config, lib, pkgs, ... }:
+let
+  # The fleet's binary caches other than this machine's own (fleet.nix).
+  caches = lib.filterAttrs (name: host: host ? cache && name != config.networking.hostName)
+    (import ../../../fleet.nix);
+  cacheUrls = [ "https://cache.nixos.org" ] ++ lib.mapAttrsToList
+    (name: host: "http://${name}:5000?priority=${toString host.cache.priority}&retry-attempts=1")
+    caches;
+in
 {
   scripts.nix = {
     directory = ./.;
@@ -15,8 +23,8 @@
 
     package = lib.mkDefault pkgs.nixVersions.latest;
     settings = {
-      substituters = [ "https://cache.nixos.org" "http://narvi:5000?priority=60&retry-attempts=1" ];
-      trusted-substituters = [ "https://cache.nixos.org" "http://narvi:5000?priority=60&retry-attempts=1" ];
+      substituters = cacheUrls;
+      trusted-substituters = cacheUrls;
       # Fail fast when a LAN cache is offline instead of stalling every nix command
       connect-timeout = 3;
       # An unreachable cache whose nix-cache-info is still in the disk cache
@@ -30,8 +38,7 @@
       stalled-download-timeout = 30;
       trusted-public-keys = [
         "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-        "balrog:uh4ZkAwvEmgCQRz6Ihl3wPHL09RqO2e2uraO44olABI="
-      ];
+      ] ++ lib.mapAttrsToList (_: host: host.cache.publicKey) caches;
       warn-dirty = false;
       accept-flake-config = true;
       log-lines = 25;

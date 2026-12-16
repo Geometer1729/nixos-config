@@ -1,5 +1,13 @@
 { config, ... }:
+let
+  fleet = import ../../fleet.nix;
+in
 {
+  assertions = [{
+    assertion = fleet.${config.networking.hostName} or { } ? cache;
+    message = "cache: give ${config.networking.hostName} a cache entry in fleet.nix so the others substitute from it";
+  }];
+
   sops.secrets.cache-priv-key.sopsFile = ./secrets/${config.networking.hostName}.yaml;
 
   nix.settings.secret-key-files = [ config.sops.secrets.cache-priv-key.path ];

@@ -1,8 +1,8 @@
 { config, lib, osConfig, pkgs, ... }:
 let
   me = {
-    User = "bbrian";
-    IdentityFile = "/home/bbrian/.ssh/id_ed25519";
+    User = config.home.username;
+    IdentityFile = "${config.home.homeDirectory}/.ssh/id_ed25519";
   };
   sshOpen = config.scripts.ssh.packages.ssh-open;
   # Kept out of home.packages so it only shadows xdg-open in SSH sessions.
@@ -47,11 +47,10 @@ in
         ServerAliveCountMax = 3;
       };
       # The fleet authenticates both ways with ML-DSA hybrid keys only (host
-      # keys pinned in modules/nixos/ssh.nix, user keys in
-      # ssh-authorized-keys.nix). IdentitiesOnly stops ssh-agent offering its
+      # and user keys in fleet.nix). IdentitiesOnly stops ssh-agent offering its
       # ed25519 key first. `~` keeps root (the nix-daemon's builds, which pass
-      # their own key) off bbrian's key.
-      "durin narvi gimli" = {
+      # their own key) off the user's key.
+      ${lib.concatStringsSep " " (lib.attrNames (import ../../../fleet.nix))} = {
         IdentityFile = "~/.ssh/id_mldsa44_ed25519";
         IdentitiesOnly = true;
         HostKeyAlgorithms = [ "ssh-mldsa44-ed25519" "ssh-ed25519" ];

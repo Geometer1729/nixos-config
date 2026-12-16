@@ -8,7 +8,8 @@
     };
     machine.hasGui = lib.mkOption {
       type = lib.types.bool;
-      default = false;
+      default = (import ../../fleet.nix).${config.networking.hostName}.desktop or false;
+      defaultText = lib.literalMD "the machine's `desktop` in fleet.nix, else false";
       description = "Whether this machine provides a graphical desktop environment";
     };
   };

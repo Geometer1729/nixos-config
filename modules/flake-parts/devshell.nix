@@ -18,6 +18,16 @@
               directory = ../health;
               overrides.health.extras =
                 lib.attrValues (removeAttrs config.scripts.health.packages [ "health" ]);
+              overrides.remote-builds-health.runtimeEnv =
+                let
+                  fleet = import ../../fleet.nix;
+                  having = role: toString (lib.attrNames (lib.filterAttrs (_: host: host ? ${role}) fleet));
+                in
+                {
+                  FLEET_HOSTS = toString (lib.attrNames fleet);
+                  FLEET_BUILDER = having "builder";
+                  FLEET_CACHES = having "cache";
+                };
             };
             scripts.nix = {
               directory = ../nixos/nix;
