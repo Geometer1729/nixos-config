@@ -88,12 +88,12 @@ in
 
   # grim-monolith dev shells decrypt agenix secrets with ~/.ssh/id_agenix.
   home.file.".ssh/id_agenix".source =
-    config.lib.file.mkOutOfStoreSymlink "/home/bbrian/.ssh/id_ed25519";
+    config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.ssh/id_ed25519";
 
   programs.ssh.settings =
     let
       me = {
-        IdentityFile = "/home/bbrian/.ssh/id_ed25519";
+        IdentityFile = "${config.home.homeDirectory}/.ssh/id_ed25519";
       };
     in
     {

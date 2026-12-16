@@ -30,7 +30,7 @@
       "/etc/machine-id"
       "/root/.config/tailscale/ssh_known_hosts"
     ];
-    users.bbrian = {
+    users.${config.mainUser} = {
       directories = [
         ".local/share/direnv"
         ".local/share/opencode"
@@ -86,6 +86,8 @@
         ".config/tailscale/ssh_known_hosts"
       ];
     };
+    # yixin's whole home survives reboots: impermanence is the main user's
+    # discipline, not hers.
     users.yixin.directories = lib.mkIf config.machine.hasGui [ "." ];
   };
 

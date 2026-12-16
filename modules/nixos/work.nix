@@ -22,12 +22,12 @@
     '';
 
     # Ensure the database cluster is initialized
-    ensureDatabases = [ "bbrian" "fake" ];
+    ensureDatabases = [ config.mainUser "fake" ];
 
     # Ensure these users exist
     ensureUsers = [
       {
-        name = "bbrian";
+        name = config.mainUser;
         ensureDBOwnership = true;
         ensureClauses = {
           superuser = true;
