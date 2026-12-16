@@ -12,7 +12,7 @@ import { readReports, type SidebarTasks, taskSummary } from "./tasks.ts"
 import { exportTasks, sidebar, taskUpdateDescription, watchTasks } from "./taskupdates.ts"
 import { settles, waitUntil } from "./wait.ts"
 import {
-  claims, closedSessions, freeBytes, isOpen, keeps, listWorktrees, openSessions, type Places, prune, taskLabel, tuiDirectories, within,
+  claims, closedSessions, freeBytes, isOpen, keeps, listWorktrees, openDirectories, openSessions, type Places, prune, taskLabel, tuiDirectories, within,
   type Worktree,
 } from "./worktrees.ts"
 
@@ -427,10 +427,14 @@ export default Plugin.define({
           // An archived session can still be open in a TUI, where a prompt would fail on its missing directory.
           const open = openSessions()
           if (open) {
-            const directories = await Promise.all([...open].map(async (id) =>
-              [id, (await api.session.get({ sessionID: id }, { signal })).location.directory] as const))
-            for (const worktree of worktrees) {
-              worktree.open = directories.filter(([, directory]) => within(directory, worktree.directory)).map(([id]) => id)
+            const found = await openDirectories(api, open, signal)
+            if ("error" in found) {
+              warnings.push(`Could not read every session a TUI has open, so every worktree is kept: ${found.error}`)
+            } else {
+              if (found.missing.length) warnings.push(`TUI tabs name sessions that no longer exist, ignored: ${found.missing.join(", ")}`)
+              for (const worktree of worktrees) {
+                worktree.open = found.directories.filter(([, directory]) => within(directory, worktree.directory)).map(([id]) => id)
+              }
             }
           }
           // A TUI started in a worktree creates its new sessions there.

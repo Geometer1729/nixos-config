@@ -2,7 +2,7 @@ import { execFile } from "node:child_process"
 import { hostname } from "node:os"
 import { promisify } from "node:util"
 
-import type { OpenCodeClient } from "@opencode/client"
+import { isSessionNotFoundError, type OpenCodeClient } from "@opencode/client"
 
 import { wake } from "./monitor.ts"
 import { clean, truncate } from "./overview.ts"
@@ -118,14 +118,20 @@ export function sidebar(): Sidebar {
 /**
  * This host's sessions linked to the tasks: live when some TUI has one open or it
  * is running. Without the notifications plugin there is no open set, so all are
- * live. A session that can't be read is left out, which counts it as live too.
+ * live. A deleted session is not live; one that can't be read for another
+ * reason is left out, which counts it as live.
  */
 export async function linkedSessions(api: OpenCodeClient, tasks: TaskLike[], signal: AbortSignal): Promise<Map<string, LinkedSession>> {
   const prefix = `${hostname()}:`
   const open = openSessions()
   const ids = new Set(tasks.flatMap(links).filter((link) => link.startsWith(prefix)).map((link) => link.slice(prefix.length)))
-  const read = await Promise.all([...ids].map(async (id) => {
-    const session = await api.session.get({ sessionID: id }, { signal }).catch(() => undefined)
+  const read = await Promise.all([...ids].map(async (id): Promise<[string, LinkedSession][]> => {
+    let deleted = false
+    const session = await api.session.get({ sessionID: id }, { signal }).catch((error: unknown) => {
+      deleted = isSessionNotFoundError(error)
+      return undefined
+    })
+    if (deleted) return [[prefix + id, { live: false }]]
     if (!session) return []
     // While a run goes, idle still holds the previous run's end.
     const { busy, idle } = session.time

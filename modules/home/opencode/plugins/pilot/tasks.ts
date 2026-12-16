@@ -135,7 +135,7 @@ export const links = (task: TaskLike) => task.opencode?.split(/\s+/).filter(Bool
 
 /**
  * A link missing from `sessions` (another host's, or one that couldn't be read)
- * counts as live: only a session known to be closed and idle pauses its task.
+ * counts as live: only a session known to be closed and idle, or deleted, pauses its task.
  * A task with several live sessions counts under its first. A session counts in
  * the first group of its tasks, in `groups` order.
  */

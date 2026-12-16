@@ -4,6 +4,8 @@ import { readdirSync, statSync } from "node:fs"
 import { dirname, isAbsolute, join, relative, sep } from "node:path"
 import { promisify } from "node:util"
 
+import { isSessionNotFoundError } from "@opencode/client"
+
 // The worktrees of the user's work repositories, and what keeps each one.
 // Worktrees belong to tasks: an open Taskwarrior task keeps every worktree it
 // claims, and closing the task archives its sessions and prunes them together.
@@ -155,6 +157,34 @@ const presence = () => (globalThis as { __confOpenCodeWaiting?: Presence }).__co
 /** Sessions some TUI has open, from the notifications plugin; undefined when it isn't running. */
 export function openSessions(): Set<string> | undefined {
   return presence()?.open?.()
+}
+
+type SessionGetter = {
+  session: { get(input: { sessionID: string }, options: { signal: AbortSignal }): Promise<{ location: { directory: string } }> }
+}
+
+export type OpenDirectories =
+  | { directories: (readonly [string, string])[]; missing: string[] }
+  | { error: string }
+
+/**
+ * The directory of each session a TUI has open. A saved tab can name a session
+ * that no longer exists; it can't prompt, so it is only reported as missing.
+ * Any other failed read leaves what is open unknown.
+ */
+export async function openDirectories(api: SessionGetter, ids: Iterable<string>, signal: AbortSignal): Promise<OpenDirectories> {
+  const list = [...ids]
+  const read = await Promise.allSettled(list.map((id) => api.session.get({ sessionID: id }, { signal })))
+  signal.throwIfAborted()
+  const directories: (readonly [string, string])[] = []
+  const missing: string[] = []
+  for (const [index, result] of read.entries()) {
+    const id = list[index]!
+    if (result.status === "fulfilled") directories.push([id, result.value.location.directory])
+    else if (isSessionNotFoundError(result.reason)) missing.push(id)
+    else return { error: `${id}: ${(result.reason as Error)?.message ?? String(result.reason)}` }
+  }
+  return { directories, missing }
 }
 
 /** Directories running TUIs were started in, from the notifications plugin; undefined when it isn't running. */

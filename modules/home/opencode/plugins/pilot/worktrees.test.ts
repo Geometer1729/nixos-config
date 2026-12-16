@@ -6,7 +6,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 
-import { claims, closedSessions, keeps, listWorktrees, parseLinked, prune, taskLabel, type Worktree } from "./worktrees.ts"
+import { claims, closedSessions, keeps, listWorktrees, openDirectories, parseLinked, prune, taskLabel, type Worktree } from "./worktrees.ts"
 
 test("only linked worktrees are listed, missing ones marked", () => {
   assert.deepEqual(parseLinked([
@@ -149,4 +149,24 @@ test("worktrees on origin's default branch are pruned with their branch; the res
   assert.equal(sh(repo, "branch", "--list", "lost"), "lost", "a missing worktree's unmerged branch keeps its commits")
   const left = (await listWorktrees(places, signal)).worktrees.map((worktree) => worktree.directory.split("/").pop()).sort()
   assert.deepEqual(left, ["ahead", "dirty"])
+})
+
+test("open TUI tabs: a deleted session is reported missing; any other failed read leaves what is open unknown", async () => {
+  const signal = new AbortController().signal
+  const notFound = (id: string) => Object.assign(new Error(`Session not found: ${id}`), { _tag: "SessionNotFoundError", sessionID: id })
+  const api = (failure: (id: string) => Error) => ({
+    session: {
+      get: async ({ sessionID }: { sessionID: string }) => {
+        if (sessionID.startsWith("ses_gone")) throw failure(sessionID)
+        return { location: { directory: `/trees/${sessionID}` } }
+      },
+    },
+  })
+  assert.deepEqual(await openDirectories(api(notFound), ["ses_a", "ses_gone", "ses_b"], signal), {
+    directories: [["ses_a", "/trees/ses_a"], ["ses_b", "/trees/ses_b"]],
+    missing: ["ses_gone"],
+  })
+  assert.deepEqual(await openDirectories(api(() => new Error("connection refused")), ["ses_a", "ses_gone"], signal), {
+    error: "ses_gone: connection refused",
+  })
 })
