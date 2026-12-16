@@ -49,13 +49,6 @@ in
       };
       # config tool for mice
       ratbagd.enable = true;
-      cron = {
-        enable = true;
-        systemCronJobs = [
-          "0 18 * * 4 /home/${config.mainUser}/Documents/P1-wiki/pullscript.sh"
-          "0 23 * * 4 /home/${config.mainUser}/Documents/P1-wiki/pushscript.sh"
-        ];
-      };
     };
 
     sops.secrets.hashedPassword = {
