@@ -59,13 +59,14 @@ in
   check = pkgs.buildNpmPackage (common // {
     pname = "opencode-plugins-check";
 
-    # The worktrees tests run git against throwaway repositories.
-    nativeBuildInputs = [ pkgs.git ];
+    # The tests run on Bun, the runtime OpenCode loads the plugins in. The
+    # worktrees tests run git against throwaway repositories.
+    nativeBuildInputs = [ pkgs.bun pkgs.git ];
     doCheck = true;
     checkPhase = ''
       runHook preCheck
       npm run typecheck
-      npm test
+      bun test
       runHook postCheck
     '';
 

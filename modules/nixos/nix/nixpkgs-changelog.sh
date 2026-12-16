@@ -55,24 +55,18 @@ ensure_output_dir
 log_info "Extracting package names from config..."
 
 PACKAGES_FILE="$FLAKE_UPDATE_DIR/config-packages.txt"
-: > "$PACKAGES_FILE"  # Truncate file
 
-# Get system packages
-nix eval "$FLAKE_PATH#nixosConfigurations.durin.config.environment.systemPackages" --json 2>/dev/null | \
-   jq -r '.[]' 2>/dev/null | sed 's|/nix/store/[a-z0-9]*-||' | sed 's|-[0-9].*||' >> "$PACKAGES_FILE" || true
+# The pname of every system and Home Manager package on every host.
+nix eval --json "$FLAKE_PATH#nixosConfigurations" --apply '
+  hosts: map (package: package.pname or (builtins.parseDrvName package.name).name)
+    (builtins.concatMap
+      (host: host.config.environment.systemPackages
+        ++ builtins.concatMap (user: user.home.packages)
+          (builtins.attrValues (host.config.home-manager.users or { })))
+      (builtins.attrValues hosts))' |
+  jq -r '.[]' | sort -u > "$PACKAGES_FILE"
 
-# Get home-manager packages
-nix eval "$FLAKE_PATH#nixosConfigurations.durin.config.home-manager.users.bbrian.home.packages" --json 2>/dev/null | \
-   jq -r '.[]' 2>/dev/null | sed 's|/nix/store/[a-z0-9]*-||' | sed 's|-[0-9].*||' >> "$PACKAGES_FILE" || true
-
-# Also try gimli configuration if durin doesn't exist
-nix eval "$FLAKE_PATH#nixosConfigurations.gimli.config.environment.systemPackages" --json 2>/dev/null | \
-   jq -r '.[]' 2>/dev/null | sed 's|/nix/store/[a-z0-9]*-||' | sed 's|-[0-9].*||' >> "$PACKAGES_FILE" || true
-
-# Deduplicate and clean
-sort -u "$PACKAGES_FILE" -o "$PACKAGES_FILE" 2>/dev/null || true
-
-PACKAGE_COUNT=$(wc -l < "$PACKAGES_FILE" 2>/dev/null || echo "0")
+PACKAGE_COUNT=$(wc -l < "$PACKAGES_FILE")
 log_info "Found $PACKAGE_COUNT unique packages in config"
 
 # Step 2: Prepare the exact comparison range in the shared nixpkgs repository

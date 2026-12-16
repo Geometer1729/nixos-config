@@ -41,7 +41,9 @@ test("polling survives a newer generation unloading while older projects remain 
     await nextPoll()
     assert.equal(polls, 2)
 
-    const reloaded = (await import(new URL("./index.ts?usage-lifecycle-test", import.meta.url).href)).default as Plugin.Plugin
+    // A relative specifier, since Bun drops the query from an absolute file: URL and
+    // returns the cached module; the template keeps tsc from resolving it.
+    const reloaded = (await import(`./index.ts?${"usage-lifecycle-test"}`)).default as Plugin.Plugin
     const temporary = await setup(reloaded)
     assert.equal(polls, 3, "A new generation replaces the old loop and polls immediately")
     await temporary()

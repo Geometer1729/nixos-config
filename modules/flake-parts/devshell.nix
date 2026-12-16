@@ -8,7 +8,8 @@
     let
       # Health checks use the host's own nvim, nix, and services, so they check
       # whichever machine runs them.
-      health = (lib.evalModules {
+      # The scripts option outside a system, for scripts the dev shell needs.
+      scripts = (lib.evalModules {
         specialArgs = { inherit pkgs; machine.hasGui = false; };
         modules = [
           ../nixos/scripts/module.nix
@@ -18,9 +19,14 @@
               overrides.health.extras =
                 lib.attrValues (removeAttrs config.scripts.health.packages [ "health" ]);
             };
+            scripts.nix = {
+              directory = ../nixos/nix;
+              extras = [ pkgs.python3 ];
+            };
           })
         ];
-      }).config.scripts.health.packages;
+      }).config.scripts;
+      health = scripts.health.packages;
 
       # HACK: nixpkgs has no shuck package, so build it from the shuck input.
       # Remove when: nixpkgs has a shuck package (`pkgs ? shuck`); use it and drop the input.
@@ -48,6 +54,7 @@
           shellcheck
           shuck
           nodejs_24
+          bun
           typescript
           typescript-language-server
           yaml-language-server
@@ -67,6 +74,14 @@
           name = "shuck";
           entry = "${shuck}/bin/shuck check";
           files = "\\.zsh$";
+        };
+        # Every HACK: marker needs a removal condition (AGENTS.md, Hacks).
+        hacks = {
+          enable = true;
+          name = "hacks";
+          entry = "${scripts.nix.packages.hacks}/bin/hacks --check";
+          pass_filenames = false;
+          always_run = true;
         };
       };
     };

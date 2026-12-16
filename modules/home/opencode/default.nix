@@ -145,6 +145,21 @@ in
   # The speech plugin's server voices its messages with speak-synthesize and speak-play.
   imports = [ ../speech ];
 
+  # The plugins build against the plugin API of the OpenCode they run in.
+  assertions =
+    let
+      manifest = lib.importJSON ./plugins/package.json;
+      lock = (lib.importJSON ./plugins/package-lock.json).packages;
+      apis = lib.filterAttrs (name: _: lib.hasPrefix "@opencode/" name) manifest.dependencies;
+      stale = lib.filterAttrs
+        (name: version: version != opencode.version || lock."node_modules/${name}".version != opencode.version)
+        apis;
+    in
+    [{
+      assertion = stale == { };
+      message = "modules/home/opencode/plugins: ${lib.concatStringsSep ", " (lib.attrNames stale)} must be OpenCode's version ${opencode.version} in package.json and package-lock.json (run npm install there)";
+    }];
+
   # Plugin typecheck/tests, then load the real plugins under the deployed config.
   home.checks = [
     pluginBuild.check

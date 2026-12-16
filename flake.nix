@@ -104,7 +104,7 @@
   # Wired using https://nixos-unified.org/autowiring.html
   outputs = inputs:
     inputs.nixos-unified.lib.mkFlake
-      { inherit inputs; root = ./.; }
+      { inherit inputs; root = ./.; systems = [ "x86_64-linux" ]; }
     // {
       # Pins with nothing to fetch, kept here beside the inputs. `flake-repin` moves them.
       pins = {

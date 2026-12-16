@@ -41,7 +41,9 @@ test("locations share a reader, setup refreshes it, and code reload cannot be st
     cleanups.shift()
     assert.equal(original.controller.signal.aborted, false)
 
-    const reloaded = (await import(new URL("./index.ts?lifecycle-test", import.meta.url).href)).default as Plugin.Plugin
+    // A relative specifier, since Bun drops the query from an absolute file: URL and
+    // returns the cached module; the template keeps tsc from resolving it.
+    const reloaded = (await import(`./index.ts?${"lifecycle-test"}`)).default as Plugin.Plugin
     const replacement = await reloaded.setup(context)
     assert.ok(replacement)
     cleanups.push(replacement)
@@ -62,7 +64,7 @@ test("locations share a reader, setup refreshes it, and code reload cannot be st
     assert.equal(refreshes, 1, "Adding a location immediately requests a new snapshot")
     // Reverse the ownership order too: a short-lived newly loaded location may
     // unload before a project that still uses the previous code generation.
-    const newest = (await import(new URL("./index.ts?newest-generation", import.meta.url).href)).default as Plugin.Plugin
+    const newest = (await import(`./index.ts?${"newest-generation"}`)).default as Plugin.Plugin
     const temporary = await newest.setup(context)
     assert.ok(temporary)
     await temporary()
