@@ -1,4 +1,4 @@
-{ config, ... }:
+{ config, pkgs, ... }:
 {
   sops = {
     defaultSopsFile = ./common.yaml;
@@ -21,7 +21,9 @@
   system.activationScripts.hosts = {
     deps = [ "setupSecrets" "etc" ];
     text = ''
-      cat /run/secrets/hosts >> /etc/hosts
+      # Replace the block from the last activation, if /etc/hosts kept it.
+      ${pkgs.gnused}/bin/sed -i '/^# BEGIN sops hosts$/,/^# END sops hosts$/d' /etc/hosts
+      { echo '# BEGIN sops hosts'; cat /run/secrets/hosts; echo '# END sops hosts'; } >> /etc/hosts
     '';
   };
 }

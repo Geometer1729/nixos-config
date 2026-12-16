@@ -29,7 +29,7 @@ in
     locations."/".tryFiles = "$uri $uri/ =404";
   };
 
-  home-manager.users.${config.mainUser} = hm: {
+  home-manager.users.${config.mainUser} = {
     # Keep management tools without enabling workstation hardware authentication.
     imports = [ ../../../modules/nixos/yubikey/home.nix ];
     home.sessionVariables.NH_FLAKE = lib.mkForce "github:Geometer1729/nixos-config";
@@ -38,12 +38,20 @@ in
     programs.opencode.context = lib.mkAfter (builtins.readFile ./AGENTS.md);
     # Agents here read and fix the config in ~/conf (persisted). The clone is anonymous,
     # so it can't push: narvi's commits would be unsigned (see ./AGENTS.md).
-    home.activation.cloneConf = hm.lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      if [[ ! -e "$HOME/conf/.git" ]]; then
-        run ${pkgs.git}/bin/git clone https://github.com/Geometer1729/nixos-config.git "$HOME/conf" \
-          || echo "cloneConf: could not clone the config into ~/conf; it will retry next activation" >&2
-      fi
-    '';
+    systemd.user.services.clone-conf = {
+      Unit = {
+        Description = "Clone the config into ~/conf";
+        ConditionPathExists = "!%h/conf/.git";
+      };
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${pkgs.git}/bin/git clone https://github.com/Geometer1729/nixos-config.git %h/conf";
+        # The network may not be up yet at boot.
+        Restart = "on-failure";
+        RestartSec = 60;
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
     # These folders are backup targets on this host.
     services.syncthing.settings.folders = lib.genAttrs [ "documents" "pictures" "memes" ]
       (_: { type = "receiveonly"; });
