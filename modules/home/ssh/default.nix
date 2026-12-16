@@ -46,12 +46,14 @@ in
         ServerAliveInterval = 10;
         ServerAliveCountMax = 3;
       };
-      # The fleet authenticates both ways with ML-DSA hybrid keys (host keys
-      # pinned in modules/nixos/ssh.nix). id_ed25519 stays second until every
-      # host has its PQ user key and ssh-authorized-keys.nix drops ed25519.
-      # `~` keeps root (the nix-daemon's builds) off bbrian's key.
+      # The fleet authenticates both ways with ML-DSA hybrid keys only (host
+      # keys pinned in modules/nixos/ssh.nix, user keys in
+      # ssh-authorized-keys.nix). IdentitiesOnly stops ssh-agent offering its
+      # ed25519 key first. `~` keeps root (the nix-daemon's builds, which pass
+      # their own key) off bbrian's key.
       "durin narvi gimli" = {
-        IdentityFile = [ "~/.ssh/id_mldsa44_ed25519" "~/.ssh/id_ed25519" ];
+        IdentityFile = "~/.ssh/id_mldsa44_ed25519";
+        IdentitiesOnly = true;
         HostKeyAlgorithms = [ "ssh-mldsa44-ed25519" "ssh-ed25519" ];
       };
       # Use Tailscale SSH for all .tail-scale.ts.net hosts
