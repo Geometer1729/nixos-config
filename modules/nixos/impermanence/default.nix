@@ -45,7 +45,6 @@
         ".local/state/syncthing"
         ".local/share/Anki2"
         ".local/state/tmux"
-        ".tmux/resurrect"
         ".claude"
         ".ssh"
         # ares-cli's webOS device registrations (the LG TV); the key alone is in .ssh.

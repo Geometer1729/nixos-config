@@ -16,6 +16,4 @@ port=$(jq -r '.url | capture(":(?<port>[0-9]+)/?$").port' <<<"$service")
 OPENCODE_PASSWORD=$(jq -r '.password' <<<"$service")
 export OPENCODE_PASSWORD
 
-# Not exec: tmux-resurrect saves this script's command line, which restores the
-# connection (see @restore-processes); OpenCode's own would restore a local TUI.
-opencode --server "http://$host:$port" "$@"
+exec opencode --server "http://$host:$port" "$@"

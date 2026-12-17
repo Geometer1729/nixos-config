@@ -37,7 +37,7 @@
       enable = true;
       settings = {
         args_allow_files_auto_save = true;
-        auto_restore.__raw = ''vim.env.NVIM_AUTO_RESTORE == "1"'';
+        auto_restore = false;
       };
     };
     telescope = {

@@ -256,9 +256,8 @@ jump() {
     [[ $reply != true ]] || return 0
   done
   # No TUI for the repository: start one at its root, alone in a new window of
-  # its tmux session (or a new session), and show it. It runs under the pane's
-  # shell, not exec'd: tmux-resurrect only saves a shell's child, so that is
-  # what comes back after a reboot. Quitting it leaves a shell at the root.
+  # its tmux session (or a new session), and show it. Quitting it leaves a
+  # shell at the root.
   name=$(tmux-session-name "$root")
   start="opencode --session $1; exec \"\$SHELL\""
   if tmux has-session -t "=$name" 2>/dev/null; then
