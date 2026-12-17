@@ -14,6 +14,7 @@
   scripts.hyprland = {
     directory = ./.;
     extras = with pkgs; [ hyprland tmux ];
+    overrides.scratchPad.extras = [ pkgs.ghostty ];
     overrides.onScratchPad.extras = [ config.scripts.hyprland.packages.scratchPad ];
     overrides.notification-center.extras = with pkgs; [ mako wl-clipboard ];
     overrides.ai-usage-renew.extras = [ pkgs.ghostty ]

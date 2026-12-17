@@ -2,7 +2,6 @@
 let
   cfg = config.programs.hyprland-custom;
   scratchpads = import ./scratchpads.nix;
-  scratchpadPattern = lib.concatMapStringsSep "|" (scratchpad: scratchpad.name) scratchpads;
 
   toLua = lib.generators.toLua { multiline = false; };
   lua = lib.generators.mkLuaInline;
@@ -224,8 +223,16 @@ in
           # updater window, which has no class.
           { match.class = "steam"; workspace = "11 silent"; }
           { match.title = "Steam"; workspace = "11 silent"; }
-          { match.title = "^(${scratchpadPattern})$"; float = true; size = "monitor_w*0.5 monitor_h*0.5"; center = true; }
         ] ++ map
+          (scratchpad: {
+            match.title = "^${scratchpad.name}$";
+            workspace = "special:${scratchpad.name} silent";
+            float = true;
+            size = "monitor_w*0.5 monitor_h*0.5";
+            center = true;
+          })
+          scratchpads
+        ++ map
           (workspace: { match.title = "^Brave WS ${toString workspace}$"; workspace = "${toString workspace} silent"; })
           (lib.range 1 22);
 

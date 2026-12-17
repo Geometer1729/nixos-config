@@ -29,9 +29,7 @@ else
   EXTRA_ENV=()
 fi
 
+# scratchPad creates the session before it returns.
 scratchPad "$SCRATCHPAD_NAME" show
-tmux kill-window -t "$SCRATCHPAD_NAME:$WINDOW_NAME" 2>/dev/null || true
-
-tmux new-window "${EXTRA_ENV[@]}" -t "$SCRATCHPAD_NAME" -n "$WINDOW_NAME" "$COMMAND" \
-  || (sleep 0.5 && tmux new-window "${EXTRA_ENV[@]}" -t "$SCRATCHPAD_NAME" -n "$WINDOW_NAME" "$COMMAND") \
-  || (sleep 1.0 && tmux new-window "${EXTRA_ENV[@]}" -t "$SCRATCHPAD_NAME" -n "$WINDOW_NAME" "$COMMAND")
+tmux kill-window -t "=$SCRATCHPAD_NAME:$WINDOW_NAME" 2>/dev/null || true
+tmux new-window "${EXTRA_ENV[@]}" -t "=$SCRATCHPAD_NAME:" -n "$WINDOW_NAME" "$COMMAND"
