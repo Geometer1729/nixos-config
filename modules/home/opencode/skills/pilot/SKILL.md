@@ -12,7 +12,8 @@ what needs him and what to start next, and start work when he asks.
 Suggest; act only on his go-ahead in this conversation. That covers starting a
 session, changing a task, and above all messaging or steering another session,
 which you never do on your own. The exceptions are bookkeeping: an obvious
-session link (step 2) and pruning finished worktrees (Worktrees).
+session link (step 2), shortening long dictated titles (Task updates), and
+pruning finished worktrees (Worktrees).
 
 ## Priority
 
@@ -268,6 +269,13 @@ without asking:
   otherwise suggest what to start next (step 3's "Start next").
 - **New:** link obvious sessions as in step 2. For an inbox task, suggest tags
   (step 3's "Re-examine") without applying them.
+  - **Long dictated titles:** read the current task by UUID, not the possibly
+    truncated or stale update. Only shorten obvious dictation from Brian, never
+    imports or agent-written titles. Use the `taskwarrior` skill to save the
+    full original description verbatim in the Markdown note body, preserving
+    existing notes and checklists. Verify it's there before changing only the
+    task description to a short, action-oriented title. Skip already shortened
+    titles and don't duplicate the transcript.
 
 Then reply in a few lines: what you archived or linked, what needs him, and
 the one suggestion. Nothing to say (say, a task you completed yourself, its
