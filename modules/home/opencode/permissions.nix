@@ -336,8 +336,6 @@ let
     "nix-store -q*"
     "nix-store --query*"
     "flake-update*"
-    "flake-changelog*"
-    "flake-repo-checkout*"
     "nixpkgs-changelog*"
     "nh os build*"
     "nh os test*"

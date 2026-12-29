@@ -37,42 +37,52 @@ before evaluation so Git-based flake discovery includes it.
 Run:
 
 ```bash
-flake-update --output-dir /home/bbrian/Code/flake-update-artifacts/update-MM-DD-YY
+flake-update /home/bbrian/Code/flake-update-artifacts/update-MM-DD-YY
 ```
 
-The command repins the npm, GitLab-release and Docker pins (`flake-repin`), updates `flake.lock`, backs up the old lock file, fetches commit
-details, prepares the stable nixpkgs range in `/home/bbrian/Code/nixpkgs`, and
-performs an initial package-name filter. The parent reads only these summaries:
+It repins the npm, GitLab-release and Docker pins (`flake-repin`), runs
+`nix flake update`, and writes to the artifact directory:
 
-- changed input names, revisions, commit counts, and errors from
-  `changelog.json`;
-- `ref-changes.json`;
-- `range_complete` (or `release_bump`), revisions, counts, and errors from
-  `nixpkgs-changelog.json`;
-- line counts for `all-nixpkgs-commits.txt`,
-  `unmatched-nixpkgs-commits.txt`, and `nixpkgs-batches/`.
+- `old-flake.lock`: the lock before the update;
+- `repin.log`: every exact pin and whether it moved. Docker digests live in
+  `flake.nix`'s `pins`, not the lock, so this is their only record;
+- `inputs.json`: every top-level input whose locked content changed, with its
+  old and new `rev`, `ref`, `url` and `repo`, and a `compare` URL for GitHub
+  inputs;
+- `nixpkgs/`: when the stable `nixpkgs` input moved within its branch,
+  `summary.json` (counts), `matched.tsv` (commits naming an installed package,
+  or `BREAKING` for subjects saying breaking or deprecated), `unmatched.tsv`
+  (every other commit), `batches/` (`unmatched.tsv` in batches of 100) and
+  `packages.txt`; on a release bump, the new release's notes instead (see
+  Release Bump).
 
-Raw commit lists, batches, package lists, and lock files are subagent evidence.
-Do not read them into the parent context unless investigating a specific
-reported candidate or an artifact consistency failure.
+It fails rather than write a partial nixpkgs range or package list; diagnose
+the failure instead of continuing without that evidence.
 
-Confirm that the old lock file exists and that the changelog accounts for each
-changed top-level input before continuing.
+The parent reads the printed summary, `inputs.json`, `repin.log` and
+`nixpkgs/summary.json`. The `.tsv` files, batches, package list and lock files
+are subagent evidence: read them in the parent only to investigate a specific
+candidate or an artifact consistency failure.
+
+Step 1 is complete when `old-flake.lock` exists, `inputs.json` lists every
+changed top-level input, `repin.log` lists every pin, and (except on a release
+bump) `matched` plus `unmatched` in `nixpkgs/summary.json` equals `commits`.
 
 ### Release Bump
 
-`ref-changes.json` lists inputs whose branch moved (`nixos-26.05` ->
-`nixos-26.11`). A NixOS release bump moves nixpkgs, home-manager, nixvim and
+An input whose `old.ref` and `new.ref` differ in `inputs.json` moved branch
+(`nixos-26.05` -> `nixos-26.11`). A NixOS release bump moves nixpkgs, home-manager, nixvim and
 stylix together; when the flake moves one, move the others to the same
 release. For a nixpkgs release bump,
-`nixpkgs-changelog.json` has `release_bump` and `release_notes` instead of a
-commit range: there are no batches, and steps 2 and 3 change as follows.
+`nixpkgs/` holds the new release's notes (`nixos-rl-XXXX.md` and
+`doc-rl-XXXX.md`) instead of a commit range: there are no batches, and steps 2
+and 3 change as follows.
 
-- Give each release note in `release_notes` (NixOS and nixpkgs) to its own
+- Give each release note in `nixpkgs/` (NixOS and nixpkgs) to its own
   `explore` subagent instead of the package-matched and unmatched scans. It
   checks every backward-incompatible change, removal and rename against the
   configuration and returns only those that apply.
-- For each other input in `ref-changes.json`, its subagent reads that
+- For each other input whose ref changed, its subagent reads that
   release's notes (home-manager: `docs/release-notes/rl-XXXX.md` and
   `modules/misc/news/`) rather than the capped commit list.
 - Hacks waiting on the new release are found by step 4. Also grep for
@@ -87,25 +97,40 @@ and every waiting comment and evaluation warning has a decision.
 
 ## 2. Analyze Every Input
 
-For each changed non-nixpkgs input, use one parallel `explore` subagent. Each
-prompt must include the artifact path. Ask each subagent to:
+For each input in `inputs.json` other than `nixpkgs`, use one parallel
+`explore` subagent. Each prompt must include the artifact path and the input's
+`inputs.json` entry. Ask each subagent to:
 
 - find how the input is used in this configuration;
-- inspect its commits and release notes;
+- read its changes: for a GitHub input, the commits and release notes between
+  the revisions (`gh api repos/OWNER/REPO/compare/OLD...NEW`); for a tarball or
+  file input (npm packages, release assets), the versions in the old and new
+  URLs and the project's changelog or release notes between them; for another
+  Git input, a checkout (see Upstream Sources);
 - identify changes to features or options used here;
 - flag breaking changes, deprecations, removals, migrations, and renames;
-- return only applicable findings with evidence and a relevance assessment;
+- return the commit count (`total_commits` from the compare) or the version
+  change first, then only applicable findings with evidence and a relevance
+  assessment;
 - use at most 10 concise bullets, or one line when no relevant change exists.
+
+`nixpkgs-unstable` supplies only the packages imported from it
+(`rg nixpkgs-unstable -g '*.nix'`); its subagent reviews those packages'
+changes, not the whole range.
 
 Escalate a specific finding to a `general` subagent only when it requires a
 complicated migration analysis or remains ambiguous after targeted inspection.
 Do not repeat the entire input analysis during escalation.
 
-Use a separate `explore` subagent for the package-matched nixpkgs commits. It
-reads `nixpkgs-changelog.json`, linked pull request descriptions, and migration
-notes. It must investigate every entry marked `"package": "BREAKING"` instead
-of assuming the marker affects this configuration, and return only applicable
-findings in at most 10 concise bullets.
+Use a separate `explore` subagent for `nixpkgs/matched.tsv`. It inspects each
+commit in `/home/bbrian/Code/nixpkgs`, the pull request that merged it (`gh pr
+list -R NixOS/nixpkgs --state merged --search SHA`), and migration notes. It
+must investigate every `BREAKING` row instead of assuming the marker affects
+this configuration, and return only applicable findings in at most 10 concise
+bullets.
+
+Every input in `inputs.json` and every row of `matched.tsv` is analyzed when
+its subagent has returned.
 
 ## 3. Scan Unmatched Nixpkgs Commits
 
@@ -113,9 +138,10 @@ The package-name filter misses NixOS modules, `lib`, and infrastructure changes.
 Perform an exhaustive second scan. A nixpkgs release bump has no commit range
 and skips this step (see Release Bump).
 
-1. Require `range_complete` in `nixpkgs-changelog.json` to be `true`. Stop and
-   diagnose the script when it is false.
-2. Spawn one parallel `explore` subagent for every generated batch. Do not
+1. Check that the batches hold every unmatched commit: `cat nixpkgs/batches/*
+   | wc -l` equals `unmatched` in `nixpkgs/summary.json`. Stop and diagnose
+   the tooling when it doesn't.
+2. Spawn one parallel `explore` subagent for every file in `nixpkgs/batches/`. Do not
    sample or reduce the batch count. Give it the batch path,
    artifact directory, and `/home/bbrian/Code/nixpkgs` as the source repository.
 3. Each subagent classifies every commit subject in its batch against the
@@ -129,14 +155,17 @@ and skips this step (see Release Bump).
 5. Escalate only ambiguous candidates to `general` subagents. Investigate every
    candidate and include every relevant result in the report.
 
-When source trees for non-nixpkgs upstream repositories are needed, run:
+### Upstream Sources
+
+When a subagent needs source trees of a non-nixpkgs upstream repository, it
+checks out both revisions under the artifact directory, never into `~/conf`:
 
 ```bash
-flake-repo-checkout owner/repo <old_rev> <new_rev> /home/bbrian/Code/flake-update-artifacts/update-MM-DD-YY/repos/name
+git clone --filter=blob:none --no-checkout https://github.com/OWNER/REPO /home/bbrian/Code/flake-update-artifacts/update-MM-DD-YY/repos/NAME/repo
+git -C /home/bbrian/Code/flake-update-artifacts/update-MM-DD-YY/repos/NAME/repo fetch origin OLD NEW
+git -C /home/bbrian/Code/flake-update-artifacts/update-MM-DD-YY/repos/NAME/repo worktree add --detach /home/bbrian/Code/flake-update-artifacts/update-MM-DD-YY/repos/NAME/old OLD
+git -C /home/bbrian/Code/flake-update-artifacts/update-MM-DD-YY/repos/NAME/repo worktree add --detach /home/bbrian/Code/flake-update-artifacts/update-MM-DD-YY/repos/NAME/new NEW
 ```
-
-Then use its `old` and `new` detached worktrees. Clone upstream repositories
-only under the artifact directory, never into `~/conf`.
 
 The unmatched scan is complete only when every unmatched commit belongs to a
 reviewed batch and every candidate has a relevance decision.
@@ -319,20 +348,11 @@ Done when the commit is on `origin/master` and the artifact directory is gone.
 ## Command Reference
 
 ```text
-flake-update [--dry-run] [--no-fetch] [--output-dir dir] [flake-path]
+flake-update OUTDIR [FLAKE]
+nixpkgs-changelog OLD_REV NEW_REV OUTDIR [FLAKE]
 ```
 
-- `--dry-run`: analyze the current lock file against the previous commit
-  without updating it.
-- `--no-fetch`: skip GitHub and GitLab commit fetching.
-- `--output-dir`: choose the artifact directory.
-
-To analyze a nixpkgs range separately:
-
-```bash
-nixpkgs-changelog <old-rev> <new-rev> [--json]
-```
-
-If API rate limiting produces partial data, retain the artifacts and retry or
-use a local checkout. If package extraction falls back to grep, inspect
-`config-packages.txt` and state that package matching may be incomplete.
+`flake-update` runs `nixpkgs-changelog` for the stable `nixpkgs` range. Run
+`nixpkgs-changelog` alone to re-split a range into another directory, e.g.
+after fixing an evaluation error. Both take the shared nixpkgs clone from
+`NIXPKGS_REPO` (default `/home/bbrian/Code/nixpkgs`).
