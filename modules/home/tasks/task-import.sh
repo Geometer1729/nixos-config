@@ -8,9 +8,22 @@
 
 # Serialize the sync -> import -> sync critical section across workstations using
 # an exclusive flock on narvi. Released automatically when the SSH process exits.
+# Beside the lock, narvi keeps the name of a host whose imported tasks may not
+# be on the sync server yet: set before the import, cleared once a sync
+# succeeds. Lines sent to the coprocess set (UNSYNCED host) or clear (SYNCED) it.
 coproc lock_ssh {
-  ssh -T -o BatchMode=yes -o ConnectTimeout=10 narvi \
-    'mkdir -p "$HOME/.cache" && exec 9>"$HOME/.cache/task-import.lock" && if flock -n 9; then echo LOCKED; cat >/dev/null; else echo BUSY; fi'
+  # shellcheck disable=SC2016 # expanded on narvi
+  ssh -T -o BatchMode=yes -o ConnectTimeout=10 narvi '
+    mkdir -p "$HOME/.cache" && exec 9>"$HOME/.cache/task-import.lock" || exit
+    flock -n 9 || { echo BUSY; exit; }
+    unsynced=$HOME/.cache/task-import.unsynced
+    echo "LOCKED $(cat "$unsynced" 2>/dev/null)"
+    while read -r command host; do
+      case $command in
+        UNSYNCED) echo "$host" >"$unsynced" ;;
+        SYNCED) rm -f "$unsynced" ;;
+      esac
+    done'
 }
 lock_out=${lock_ssh[0]}
 lock_in=${lock_ssh[1]}
@@ -26,8 +39,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-lock_state=""
-read -r -t 15 lock_state <&"$lock_out" || true
+lock_state="" unsynced=""
+read -r -t 15 lock_state unsynced <&"$lock_out" || true
 case "$lock_state" in
   LOCKED) ;;
   BUSY)
@@ -54,9 +67,18 @@ slack() {
     "${@:2}" | jq -ec 'if .ok then . else error("Slack \(.error)") end'
 }
 
+host=$(uname -n)
+if [[ -n $unsynced && $unsynced != "$host" ]]; then
+  echo "$unsynced imported tasks that may not have reached the sync server; importing here could duplicate them." >&2
+  echo "Run task-import (or task sync) on $unsynced, or clear ~/.cache/task-import.unsynced on narvi if its tasks are synced." >&2
+  exit 1
+fi
+
 # Fail fast if pre-sync fails: importing without the latest synced replica could
 # duplicate tasks already created on another workstation.
 task sync
+# This host's earlier import, if unsynced, is on the server now.
+[[ -z $unsynced ]] || echo SYNCED >&"$lock_in"
 
 status=0
 
@@ -112,6 +134,9 @@ if [ -e "$lock" ]; then
   fi
 fi
 
+# Until the final sync succeeds, a run cut short anywhere after this point
+# (failure, kill, reboot) leaves tasks only this host has.
+echo "UNSYNCED $host" >&"$lock_in"
 output=$(BUGWARRIORRC="$config" bugwarrior pull 2>&1) || status=$?
 printf '%s\n' "$output" >&2
 # HACK: a failed bugwarrior target only logs "Aborted [target]"; bugwarrior
@@ -129,14 +154,14 @@ fi
 # A PR is part of its issues' work (Linear attaches PRs from the branch name or
 # magic words, and one issue often takes several), so its task depends on
 # theirs and stays hidden behind them. Once they close, a PR still open shows
-# again, asking to be merged or closed. Issues used to depend on their PRs
-# instead; that edge is dropped first, in the issue's line, so the two never
-# form a cycle.
+# again, asking to be merged or closed.
 issues=$(linear '{ viewer { assignedIssues(filter: {state: {type: {in: ["unstarted", "started"]}}}) { nodes {
   identifier attachments { nodes { url } }
   children(filter: {state: {type: {nin: ["completed", "canceled", "duplicate"]}}}) { nodes { identifier assignee { isMe } } }
 } } } }')
-task status:pending '( linearidentifier.any: or githuburl.any: )' export |
+while read -r -a modification; do
+  task rc.confirmation=off "${modification[0]}" modify "${modification[@]:1}" || status=1
+done < <(task status:pending '( linearidentifier.any: or githuburl.any: )' export |
   jq -r --argjson issues "$issues" '
     (map(select(.githuburl) | {key: .githuburl, value: .uuid}) | from_entries) as $prs
     | (map(select(.linearidentifier) | {key: .linearidentifier, value: .uuid}) | from_entries) as $subs
@@ -150,7 +175,6 @@ task status:pending '( linearidentifier.any: or githuburl.any: )' export |
     | [.attachments.nodes[].url | $prs[.] // empty] as $attached
     | (
         [$open[].identifier | $subs[.] // empty | select(IN($depends[$task.uuid][]) | not) | "depends:\(.)"]
-        + [$attached[] | select(IN($depends[$task.uuid][])) | "depends:-\(.)"]
         + if $waiting and ($tagged or $task.importwaiting | not) then ["+waiting", "-next", "importwaiting:now"]
           elif ($waiting | not) and $task.importwaiting and $tagged then ["-waiting", "+next", "importwaiting:"]
           elif ($waiting | not) and $task.importwaiting then ["importwaiting:"]
@@ -159,10 +183,12 @@ task status:pending '( linearidentifier.any: or githuburl.any: )' export |
         | "\($task.uuid) \(join(" "))"
       ), (
         $attached[] | select(IN($depends[.][]; $task.uuid) | not) | "\(.) depends:\($task.uuid)"
-      )' |
-  while read -r -a modification; do
-    task rc.confirmation=off "${modification[0]}" modify "${modification[@]:1}"
-  done
+      )')
 
-task sync || echo "Sync failed" >&2
+if task sync; then
+  echo SYNCED >&"$lock_in"
+else
+  echo "Final sync failed; other hosts won't import until this host syncs." >&2
+  status=1
+fi
 exit "$status"
