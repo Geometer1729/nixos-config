@@ -54,16 +54,17 @@ record() {
 }
 
 track() {
-  local session workspace target event
-  # Single-instance Ghostty can hand a window to an instance that is still
-  # starting at login, and it never appears.
-  while IFS=$'\t' read -r session workspace; do
-    tmux set-option -t "=$session:" -u @open-window
-    target=$(printf '%q' "=$session")
-    hyprctl dispatch "hl.dsp.exec_cmd([==[$(command -v ghostty) --gtk-single-instance=false -e $(command -v tmux) attach-session -t $target]==], { workspace = \"$workspace silent\" })" >/dev/null
+  local id session workspace event
+  # Attach by session ID: direnv can rename a restored session as soon as its
+  # shell starts, before the terminal attaches. Single-instance Ghostty can
+  # hand a window to an instance that is still starting at login, and it
+  # never appears.
+  while IFS=$'\t' read -r id session workspace; do
+    tmux set-option -t "$id" -u @open-window
+    hyprctl dispatch "hl.dsp.exec_cmd([==[$(command -v ghostty) --gtk-single-instance=false -e $(command -v tmux) attach-session -t $(printf '%q' "$id")]==], { workspace = \"$workspace silent\" })" >/dev/null
     echo "Opened $session on workspace $workspace"
-  done < <(tmux list-sessions -F '#{session_name}	#{@workspace}	#{@open-window}' 2>/dev/null |
-    awk -F'\t' -v OFS='\t' '$3 == 1 { print $1, $2 }')
+  done < <(tmux list-sessions -F '#{session_id}	#{session_name}	#{@workspace}	#{@open-window}' 2>/dev/null |
+    awk -F'\t' -v OFS='\t' '$4 == 1 { print $1, $2, $3 }')
 
   record
   while IFS= read -r event; do

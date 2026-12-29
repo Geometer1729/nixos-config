@@ -61,7 +61,11 @@ in
         bind -N "Open lazygit" g if -F "${tabDir}" "popup -h 90% -w 90% -d '${tabDir}' 'EDITOR=nvim lazygit'" "popup -h 90% -w 90% 'EDITOR=nvim lazygit'"
         # Worktrees share their repository's session (see tmux-session-name).
         bind -N "Name session after current repository" a run-shell '${tmuxExe} rename-session -- "$(${lib.getExe tmuxSessionName} "#{pane_current_path}")"'
-        set-hook -g session-renamed 'attach-session -c "#{pane_current_path}"'
+        # Only with a client on the renamed session: attach-session acts on the
+        # current client, which for a detached session (one direnv renames
+        # straight after tmux-sessions restores it) is whatever terminal was
+        # used last, and it would be switched into that session.
+        set-hook -g session-renamed 'if -F "#{session_attached}" { attach-session -c "#{pane_current_path}" }'
 
         set-option -g @tmux-autoreload-configs '${config.home.homeDirectory}/.config/tmux/tmux.conf'
 
