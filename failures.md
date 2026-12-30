@@ -108,7 +108,7 @@ Rechecked 2026-12-29 with `health gimli narvi` on `par1d5m5` (headless).
 ## gimli (laptop, formerly torag)
 
 ### Build and activation
-- **Passed, 2026-12-29**: `just deploy switch narvi gimli`, `3gra7c7d`. Not yet rebooted into Linux 6.18.71.
+- **Passed, 2026-12-29**: `just deploy switch narvi gimli`, `3gra7c7d`. Rebooted into Linux 6.18.71 the same evening; no failed units.
 
 ### Network
 - **Wi-Fi beacon loss, newly recorded 2026-11-24, recurred 2026-12-07** (after a power outage: offline, then reachable, then `tailscale ping` timing out over a relay mid-health and mid-deploy): on `moria` at 5785 MHz, gimli dropped four times between 11:47 and 12:39 EST, each after `iwlwifi 0000:00:14.3: missed beacons exceeds threshold, but receiving data. Stay connected, Expect bugs.`, `CTRL-EVENT-BEACON-LOSS` and `CTRL-EVENT-DISCONNECTED … reason=4 locally_generated=1`; reconnects sometimes got `deauthenticated … while associating (Reason: 1=UNSPECIFIED)`. Tailscale had lost gimli from about 21:20 the evening before. Not the lock screen (drop times don't match) and not suspend (only two real suspends that day, both idle with no hold; keep-awake blocked a third). Cause unknown: AP/RF on channel 157, iwlwifi power save/firmware, or Bluetooth coexistence. Next: per-day history of the missed-beacon lines, the AP's channel, a `power_save off` test.
