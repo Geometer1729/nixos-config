@@ -1,77 +1,57 @@
-#!/usr/bin/env bash
+# Usage: recover-swaps [--check]
+# Goes through Neovim swap files left by editors that are no longer running,
+# as listed by `nvim -r`; swaps of a running Neovim are skipped.
+#   unmodified          nothing to recover: deleted
+#   modified, a file    opens the file; Recover.vim offers compare, recover or delete
+#   modified, no name   opens the recovered buffer, then asks whether to delete the swap
+# A swap is only ever deleted when it is unmodified or on request.
+# --check sends a notification when any swap needs attention (run at login).
+swaps=${XDG_STATE_HOME:-$HOME/.local/state}/nvim/swap
 
-set -euo pipefail
+# One line per swap of a stopped Neovim: swap file, file name, modified (yes/no).
+stale() {
+  nvim -r 2>&1 </dev/null | awk -v OFS='\t' '
+    /^[0-9]+\. / { sub(/^[0-9]+\. +/, ""); swap = $0 }
+    /^ +file name: / { sub(/^ +file name: /, ""); name = $0 }
+    /^ +modified: / { modified = tolower($2) }
+    /^ +process ID: / && !/STILL RUNNING/ { print swap, name, modified }'
+}
 
-# If running from dmenu, launch in terminal
-if [[ "${TERM:-}" == "dumb" ]] || [[ -z "${TERM:-}" ]]; then
-    exec ghostty -e "$0" "$@"
+if [[ ${1-} == --check ]]; then
+  count=$(stale | grep -c . || true)
+  if ((count > 0)); then
+    notify-send -u normal -i text-editor "Neovim swap files" \
+      "$count swap file(s) from editors that are no longer running. Run recover-swaps to handle them."
+  fi
+  exit 0
 fi
 
-SWAP_DIR="${XDG_DATA_HOME:-$HOME/.local/state}/nvim/swap"
-TEMP_DIR=$(mktemp -d)
+# Launched without a terminal (a launcher): open one.
+if [[ -z ${TERM-} || $TERM == dumb ]]; then
+  exec ghostty -e "$0" "$@"
+fi
 
-cleanup() {
-    rm -rf "$TEMP_DIR"
-}
-trap cleanup EXIT
+mapfile -t entries < <(stale)
+if ((${#entries[@]} == 0)); then
+  echo "No swap files from stopped editors."
+  exit 0
+fi
 
-find_swap_files() {
-    find "$SWAP_DIR" -name "*.s*" 2>/dev/null || true
-}
-
-decode_swap_filename() {
-    local swap_file="$1"
-    local basename_swap
-    local encoded_path
-    local decoded_path
-
-    basename_swap=$(basename "$swap_file")
-
-    # Remove trailing .s* extension (any swap file extension starting with .s)
-    if [[ "$basename_swap" == *.s* ]]; then
-        encoded_path="${basename_swap%%.s*}"
-    else
-        encoded_path="$basename_swap"
-    fi
-
-    # Decode % encoding back to / for directory separators
-    decoded_path="${encoded_path//%/\/}"
-
-    echo "$decoded_path"
-}
-
-
-main() {
-    local swap_files
-    #local scratch_files=()
-    #local scratch_counter=1
-
-    swap_files=$(find_swap_files)
-
-    if [[ -z "$swap_files" ]]; then
-        echo "No swap files found"
-        exit 0
-    fi
-
-    echo "Found swap files:"
-    echo "$swap_files"
-    echo
-
-    while IFS= read -r swap_file; do
-        [[ -z "$swap_file" ]] && continue
-
-        local original_file
-        original_file=$(decode_swap_filename "$swap_file")
-
-        echo "$original_file" "$swap_file"
-        if [ -f "$original_file" ]; then
-          vim "$original_file" </dev/tty
-        else
-          vim -r "$swap_file" </dev/tty
-        fi
-        mv "$swap_file" "/tmp/$(basename "$swap_file")" || true
-        echo "---"
-    done <<< "$swap_files"
-}
-
-main "$@"
+for entry in "${entries[@]}"; do
+  IFS=$'\t' read -r swap name modified <<<"$entry"
+  path=$swaps/$swap
+  if [[ $modified == no ]]; then
+    echo "Deleting $swap: no unsaved changes"
+    rm -f "$path"
+  elif [[ $name != "[No Name]" ]]; then
+    name=${name/#\~$USER/$HOME}
+    name=${name/#\~/$HOME}
+    echo "Opening $name; Recover.vim offers to compare, recover or delete its swap"
+    nvim "$name" </dev/tty
+  else
+    echo "Opening the recovered unnamed buffer from $swap; save anything you want to keep"
+    nvim -r "$path" </dev/tty
+    read -r -p "Delete $swap? [y/N] " answer </dev/tty
+    [[ $answer == [yY]* ]] && rm -f "$path"
+  fi
+done
