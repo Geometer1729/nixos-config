@@ -1,15 +1,7 @@
 # Programs I want this to work for
 # vit (not really, needs a stylix module)
-{ flake, lib, pkgs, ... }:
+{ lib, pkgs, ... }:
 {
-  # Stylix's own pin is hidden by the tinted-tmux follows in flake.nix.
-  warnings =
-    let
-      lock = lib.importJSON (flake.inputs.stylix + "/flake.lock");
-    in
-    lib.optional ((lock.nodes.tinted-tmux.locked.rev or null) != "5d2c67f61ea7af36f16865ab6d541cdba41dc257")
-      "Stylix's tinted-tmux pin changed: drop the override in flake.nix if it includes tinted-theming/tinted-tmux#32";
-
   # Disable GNOME stylix target for all HM users - not using GNOME
   home-manager.sharedModules = [
     {

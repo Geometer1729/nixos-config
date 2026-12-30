@@ -6,7 +6,7 @@ in
 {
   # Fires when the Foundry v13 hold on pins.foundryvtt-image (its HACK in flake.nix) can go.
   warnings = lib.optional (lib.versionAtLeast pf1Max "14")
-    "pf1 ${pf1.version} supports Foundry ${pf1Max}: change pins.foundryvtt-image in flake.nix to `# docker: release`, run flake-repin and update pf1 in Foundry";
+    "pf1 ${pf1.version} supports Foundry ${pf1Max}: the v13 hold on pins.foundryvtt-image in flake.nix can go, after a backup (worlds migrate one way); its HACK marker names the task with the steps";
 
   sops.secrets.foundryvtt-env.sopsFile = ./secrets/${config.networking.hostName}.yaml;
 

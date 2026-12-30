@@ -1,6 +1,6 @@
 // HACK: nothing marks a prompt as coming from the phone apps' session
 // delegator, so calls are recognized by the bracketed sections it builds each
-// prompt from, reverse-engineered from opencode-android's
+// prompt from, reverse-engineered from anomalyco/opencode-mobile's
 // VoiceSessionDelegator.formatPrompt; the apps don't document it.
 // Remove when: the phone apps mark delegator prompts (prompt metadata or a documented format).
 //

@@ -27,16 +27,6 @@
     stylix.inputs.nixpkgs.follows = "nixpkgs";
     stylix.inputs.flake-parts.follows = "flake-parts";
     stylix.inputs.nur.follows = "nur";
-    # HACK: Stylix still pins tinted-tmux before tmux 3.8 theme colour support,
-    # leaving popups and menus opaque grey. Follow upstream until Stylix catches up.
-    # Upstream: tinted-theming/tinted-tmux#32
-    # Remove when: Stylix's flake.lock pins tinted-tmux at or after the merge
-    # of #32 (d75ac4e); then drop this input and the follows.
-    tinted-tmux = {
-      url = "github:tinted-theming/tinted-tmux";
-      flake = false;
-    };
-    stylix.inputs.tinted-tmux.follows = "tinted-tmux";
     sops-nix.url = "github:mic92/sops-nix";
     sops-nix.inputs.nixpkgs.follows = "nixpkgs";
     nur.url = "github:nix-community/NUR";
@@ -71,13 +61,13 @@
     # npm packages, pinned to exact (immutable) tarballs: a lock of a dist-tag URL breaks once the tag
     # moves and the locked copy isn't in the store. `# npm: <tag>` names the tag `flake-repin`
     # (run by `just update` and `flake-update`) moves each pin to.
-    opencode-npm.url = "tarball+https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.5.1.tgz"; # npm: latest
+    opencode-npm.url = "tarball+https://registry.npmjs.org/@opencode/cli-linux-x64/-/cli-linux-x64-2.7.0.tgz"; # npm: latest
     opencode-npm.flake = false;
-    browse-npm.url = "tarball+https://registry.npmjs.org/@opencode/browse-linux-x64/-/browse-linux-x64-0.4.0.tgz"; # npm: latest
+    browse-npm.url = "tarball+https://registry.npmjs.org/@opencode/browse-linux-x64/-/browse-linux-x64-0.5.3.tgz"; # npm: latest
     browse-npm.flake = false;
     opencode-mobile-notifications-npm.url = "tarball+https://registry.npmjs.org/opencode-mobile-notifications/-/opencode-mobile-notifications-0.1.2.tgz"; # npm: latest
     opencode-mobile-notifications-npm.flake = false;
-    opencode-vim-plugin-npm.url = "tarball+https://registry.npmjs.org/@leohenon/opencode-vim-plugin/-/opencode-vim-plugin-0.2.0.tgz"; # npm: latest
+    opencode-vim-plugin-npm.url = "tarball+https://registry.npmjs.org/@leohenon/opencode-vim-plugin/-/opencode-vim-plugin-0.2.1.tgz"; # npm: latest
     opencode-vim-plugin-npm.flake = false;
     # Kokoro 1.0 for sherpa-onnx from its Hugging Face mirror, locked by commit: the
     # GitHub release asset (tts-models/kokoro-multi-lang-v1_0.tar.bz2) is re-uploaded
@@ -87,7 +77,7 @@
     claude-icon.url = "file+https://uxwing.com/wp-content/themes/uxwing/download/brands-and-social-media/claude-ai-icon.svg";
     claude-icon.flake = false;
     # The pf1 release's system.json; `# gitlab: latest` has `flake-repin` move it to the newest release.
-    pf1-system.url = "file+https://gitlab.com/foundryvtt_pathfinder1e/foundryvtt-pathfinder1/-/releases/v11.11/downloads/system.json"; # gitlab: latest
+    pf1-system.url = "file+https://gitlab.com/foundryvtt_pathfinder1e/foundryvtt-pathfinder1/-/releases/v12.1/downloads/system.json"; # gitlab: latest
     pf1-system.flake = false;
 
     # Work
@@ -114,9 +104,10 @@
         # HACK: held on Foundry v13 (`# docker: 13`) because the pf1 system, which the WOTLK
         # world uses, refuses to load on v14.
         # Upstream: https://gitlab.com/foundryvtt_pathfinder1e/foundryvtt-pathfinder1/-/work_items/5044
-        # Remove when: a pf1 release's system.json has compatibility.maximum >= 14
-        # (modules/nixos/foundryvtt.nix warns); then follow `# docker: release`, run
-        # flake-repin and update pf1 in Foundry.
+        # Remove when: Brian moves the worlds to v14, possible since pf1 12 (2026-12-16;
+        # modules/nixos/foundryvtt.nix warns). Worlds migrate one way and pf1 12 doesn't run
+        # on v13, so back up /var/lib/foundryvtt first; the Taskwarrior task "Move Foundry
+        # to v14 with pf1 12" has the steps.
         #
         # A container image's digest is its pin; Docker Hub only publishes it in metadata that changes
         # on every pull, so it can't be an input.

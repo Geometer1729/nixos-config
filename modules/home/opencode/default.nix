@@ -328,11 +328,9 @@ in
     "opencode/opencode.json".text = builtins.toJSON {
       "$schema" = "https://opencode.ai/config.json";
       autoupdate = false;
-      # HACK: a Console workspace sign-in (/connect → OpenCode) otherwise sets its
-      # own paid hosted search, which fails with HTTP 402 when the workspace has no
-      # credit instead of falling back to another provider.
-      # Upstream: anomalyco/opencode#63487
-      # Remove when: anomalyco/opencode#63487 is fixed in the deployed OpenCode.
+      # A Console workspace sign-in (/connect → OpenCode) otherwise selects its own
+      # paid hosted search, which fails with HTTP 402 when the workspace has no credit.
+      # Upstream's answer (anomalyco/opencode#63487) is to pin a provider.
       websearch.provider = "exa";
       lsp = lspServers;
       references.conf = {
@@ -415,12 +413,9 @@ in
           ];
         };
       };
-      # HACK: plugins here and in cli.json are registered by their /nix/store path,
-      # never as Home Manager symlinks in the config directory: the loader caches
-      # canonical paths, so a retargeted symlink silently loses its registration
-      # after a generation change and reload. checks/reload.mjs enforces this.
-      # Upstream: anomalyco/opencode#53763, anomalyco/opencode#71083
-      # Remove when: anomalyco/opencode#53763 is fixed in the deployed OpenCode.
+      # Plugins here and in cli.json are registered by their immutable /nix/store
+      # path, with no auto-discovery aliases in the config directory that could load
+      # duplicate plugin IDs. checks/reload.mjs enforces this.
       plugins = [
         {
           package = "file://${plugins}/lsp";

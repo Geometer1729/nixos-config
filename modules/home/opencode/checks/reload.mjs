@@ -8,9 +8,8 @@ import { pathToFileURL } from "node:url"
 import { setTimeout as sleep } from "node:timers/promises"
 
 const [serverConfig, cliConfig, packagePath] = process.argv.slice(2)
-// Tie this regression to the deployed configuration, rather than testing a
-// workaround the configuration could accidentally stop using (the store-path
-// plugin registration hack in default.nix).
+// Tie this regression to the deployed configuration, which registers plugins
+// by their immutable store paths (default.nix), so the test matches what runs.
 for (const file of [serverConfig, cliConfig]) {
   const config = JSON.parse(await readFile(file, "utf8"))
   const local = config.plugins.map((entry) => typeof entry === "string" ? entry : entry.package)
