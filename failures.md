@@ -80,11 +80,11 @@ Rechecked 2026-12-29 on `cg8g5c4l`.
 - **Foundry startup-health race, moved from am**: Podman's transient `<container-id>-<suffix>.service` runs `healthcheck run` immediately after starting Foundry, returns 1 while health is `starting`, and can make NixOS activation exit 4. Reproduced during Balrog's September 26 activation and reboot, the 2026-10-03 completion switch, and the 2026-10-17 reboot (Podman 5.8.8; `degraded` until it cleared within about a minute). It did not appear at the 2026-11-13 reboot (Podman 5.8.9), but recurred on 2026-11-24 in both the `deploy switch` and the reboot (Podman 5.8.9); it cleared by itself within minutes. `deploy` (nh `--continue-on-activation-failure`, since 2026-12-02) still sets the boot profile when this happens, prints the failed unit and exits 0. Later timer probes cleared the failed state without a reset. Upstream tracks the same failure for all transient units as [nixpkgs #558533](https://github.com/NixOS/nixpkgs/issues/558533). Follow up on startup/readiness handling, or on that fix, rather than disabling the health check.
 
 ### FoundryVTT runtime
-- **Auth DNS, moved from am**: `getaddrinfo EAI_AGAIN foundryvtt.com` recurred during Balrog's September 26 boot/authentication, at the 2026-10-03 23:04, 2026-10-17 11:25, 2026-11-13 09:38 and 2026-11-24 11:29 boots (`Unable to authenticate: request to https://foundryvtt.com/ failed`). Later container DNS lookup passed and Foundry was healthy; investigate startup network readiness if this continues.
+- **Auth DNS, moved from am**: `getaddrinfo EAI_AGAIN foundryvtt.com` recurred during Balrog's September 26 boot/authentication, at the 2026-10-03 23:04, 2026-10-17 11:25, 2026-11-13 09:38, 2026-11-24 11:29 and 2026-12-29 22:18 boots (`Unable to authenticate: request to https://foundryvtt.com/ failed`). Later container DNS lookup passed and Foundry was healthy; investigate startup network readiness if this continues.
 - **License-verification startup message, newly recorded 2026-09-26**: `Software license verification failed` appeared on am before migration and Balrog after reboot. The browser initially reached `/license`, then reached `/auth`; the container is healthy. The message's cause is unverified; check licensing if it recurs or blocks world access. This predates the migration.
 
 ### `health`
-2026-12-29: `nix develop -c health gimli narvi`, `par1d5m5`, before a reboot. Exit 1 solely for the runner above. No failed user units; disk and Syncthing passed.
+2026-12-29: `nix develop -c health gimli narvi`, `par1d5m5`, and `health narvi` after its reboot. Exit 1 solely for the runner above. No failed user units; disk and Syncthing passed.
 
 - **D-Bus duplicate service names, newly recorded on Balrog**: boot journal reports duplicate dconf and systemd service names, matching the desktop hosts' existing warning class. Review duplicate service exports if eliminating the noise.
 
@@ -97,7 +97,7 @@ Rechecked 2026-12-29 with `health gimli narvi` on `par1d5m5` (headless).
 - Clean on 2026-12-29: `health gimli narvi`, `par1d5m5`.
 
 ### Post-deployment boot checks
-- **2026-12-15**: booted = current = default `0fgzgql5`, Linux 6.18.67, nginx 200, Foundry healthy. `systemctl --failed`: GitHub runner only (above).
+- **2026-12-29**: booted = current = default `par1d5m5`, Linux 6.18.71, nginx 200, Foundry healthy. `systemctl --failed`: GitHub runner only (above).
 - **Foundry checks passed, 2026-09-26**: rebooted into expected active/booted/default `c42xf9x…`; original image/version 13.351.0, persistent data/image mounts, data-content checksum comparison, LAN HTTP, and no failed system or user units verified after the startup-health transient cleared.
 - **Storage checks passed, 2026-09-21 at 16:59 EDT**: `ssh balrog sudo -n systemctl reboot`; new boot ID, expected active/default `r7v1p7f…`, Linux 6.18.52, zero failed system units, persisted SMART state, unchanged scrub-result hash/timer timestamp, and active monitoring verified. Alert delivery to am also passed after reboot.
 - **Secrets/sync boot checks passed, 2026-09-21 at 20:52 EDT**: rebooted into expected active/booted/default `xhsxkk6…`, Linux 6.18.52. Both SOPS steps imported only the persisted user SSH key, expected secrets were readable, automatic Taskwarrior sync succeeded at 20:48 EDT without corrective activation, and system/user failed-unit lists were empty.
