@@ -5,9 +5,6 @@
     extras = with pkgs; [
       expect
       zsh
-      tailscale
-      iproute2
-      nixos-rebuild
       nh
     ] ++ lib.optional (config.scripts ? hyprland) config.scripts.hyprland.packages.scratchPad;
     overrides.deploy.runtimeEnv.FLEET_HOSTS = toString (lib.attrNames (import ../../../fleet.nix));

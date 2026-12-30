@@ -22,7 +22,7 @@ workload() {
   case $name in
     nixos-rebuild) reason="NixOS rebuild" ;;
     switch-to-configuration) reason="NixOS activation" ;;
-    local-deploy | deploy) reason="NixOS deployment" ;;
+    deploy) reason="NixOS deployment" ;;
     nix-build) reason="Nix build" ;;
     nix-copy-closure) reason="Nix closure transfer" ;;
     nh) has os && reason="NixOS operation" ;;
