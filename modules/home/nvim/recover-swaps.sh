@@ -47,7 +47,10 @@ for entry in "${entries[@]}"; do
     name=${name/#\~$USER/$HOME}
     name=${name/#\~/$HOME}
     echo "Opening $name; Recover.vim offers to compare, recover or delete its swap"
-    nvim "$name" </dev/tty
+    # Our shortmess has A, which skips SwapExists and so Recover.vim's prompt.
+    # shellcheck disable=SC2016 # Neovim expands $RECOVER_FILE, not the shell
+    RECOVER_FILE=$name nvim -c 'set shortmess-=A' \
+      -c 'execute "edit" fnameescape($RECOVER_FILE)' </dev/tty
   else
     echo "Opening the recovered unnamed buffer from $swap; save anything you want to keep"
     nvim -r "$path" </dev/tty
