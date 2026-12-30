@@ -1,6 +1,6 @@
 ---
 name: Pilot
-description: Say what is waiting on Brian, what is in progress, and what to start next, across his Taskwarrior tasks and OpenCode sessions, and start work on request. Use when asked what's next, what's left, what can be started or what needs him, for a status of all his work, or to sort his Taskwarrior inbox.
+description: Report what needs Brian, what's in progress, what's left and what to start next across Taskwarrior and OpenCode. Use for status, reviewing paused tasks, sorting his inbox or starting work on request.
 ---
 
 # Pilot
@@ -29,6 +29,7 @@ You should keep coming back to this and always be helping me adress the next pri
 - Again suggest ones to start as they finish or at the start of the work day
 
 3. Bookkeeping should be taken care of
+- zero paused tasks: each is a sign we may have lost track of the next step
 - sessions and worktrees paired to tasks where possible
 - no finished worktrees left behind
 - inbox empty (never tag without approval but suggest tags)
@@ -44,9 +45,16 @@ Collect these in one pass:
 - **Startable:** `task rc.verbose=nothing export startable`: the inbox and
   `+agent` tasks with no linked session, `+someday` ones included. Their
   urgency penalty sorts them last, so they come up once nothing else is left.
-- **In progress:** `task rc.verbose=nothing export agents`: tasks with a linked
+- **Linked:** `task rc.verbose=nothing export agents`: tasks with a linked
   session, minus blocked and `+waiting` ones. The `opencode` field lists links as space-separated
   `<host>:<session ID>`; this machine's host is `uname -n`.
+- **Paused:** use the sidebar's list, not session age or idle status alone:
+  ```sh
+  opencode api post /api/rpc/pilot/tasks -d '{"input":{}}' | jq '.output.summary.groups[] | {group, paused}'
+  ```
+  These are linked tasks whose sessions are all closed and idle or gone.
+  Match names to the agents report; if the summary is unavailable, say so
+  rather than reporting zero.
 - **Waiting:** `task rc.verbose=nothing export waiting`: things Brian waits on,
   such as his ready PRs, and Linear issues whose open sub-issues are all
   assigned to someone else (the import tags these and sets `importwaiting`).
@@ -113,12 +121,11 @@ Sort everything into these groups, in this order:
    - **A task with no active session:** remind him to focus on it. These come
      before anything under "Start next".
 
-   Items with an active session go under "In progress", marked as planned.
+   Items with an active session go under "In progress", marked as planned,
+   unless paused.
 4. **Others waiting on him:** review requests (startable tasks whose
    description starts with `Review`).
-5. **In progress:** working sessions, and in-progress tasks whose sessions are
-   idle. A linked session on this host that no longer exists means the task
-   needs a new session or closing.
+5. **In progress:** working sessions and linked tasks not in Paused.
 6. **Start next:** the rest of startable, by urgency, `+someday` tasks
    included, minus these:
    - **One conf lane:** sessions in `~/conf` share one checkout, and
@@ -129,8 +136,8 @@ Sort everything into these groups, in this order:
      missing, move it to re-examine with that reason.
    - **Work focus** (step 1): put `+@work` tasks first; otherwise the rest
      first.
-7. **Re-examine:** tasks that need a decision about their fate, not a session:
-   inbox items (no `next`, `someday` or `waiting` tag), tasks created over a
+7. **Re-examine:** paused tasks first, then inbox items (no `next`, `someday`
+   or `waiting` tag), tasks created over a
    month ago (`entry`), worktrees Worktrees says to ask about, PR tasks
    (`githuburl`) whose `depends` names a closed Linear issue task (the import
    hides a PR behind its issues, so one showing after they closed was left
@@ -138,6 +145,13 @@ Sort everything into these groups, in this order:
    Propose one fate each:
    tags (`+next`, `+someday`, `+agent`, a project), closing it at its source
    (merge or close the PR, close the Linear issue), or where to queue it.
+   Give the paused count, including tasks already listed in earlier groups
+   (mark those paused there). Work through them one at a time with Brian.
+   Read the last exchange and any task notes, say where the task stopped
+   and propose a concrete next step: resume the
+   session, unlink a stale link and requeue, record what we're waiting for and
+   when to check back, or close finished or abandoned work. Get approval before
+   acting. Don't just open tabs to clear the count.
 
 Done when every session, task and P item from the snapshot is in exactly one
 group, or counted as waiting on others.
