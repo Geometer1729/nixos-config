@@ -102,19 +102,19 @@ export interface LinkedSession {
   live: boolean
 }
 
-export interface TaskList {
-  count: number
-  /** The first few names; all of them when only one more would be left, so never "+1 more". */
-  names: string[]
-}
+/** Every name of a list, in order: the sidebar previews the first few and expands to all. */
+export type TaskList = string[]
+
+/** The names a list shows unexpanded: the first `top`, or all when only one more is left, so never "+1 more". */
+export const preview = (names: readonly string[], top = 2) => names.slice(0, names.length === top + 1 ? top + 1 : top)
 
 export interface GroupTasks {
   group: Group
   /** Live sessions of in-progress tasks, named by their titles, in the agents report's order. */
   inFlight: TaskList
-  /** In-progress tasks none of whose sessions is live. */
-  paused: number
-  /** Names are fresh tasks by urgency, then older ones. */
+  /** In-progress tasks none of whose sessions is live, by description, in the agents report's order. */
+  paused: TaskList
+  /** Fresh tasks by urgency, then older ones. */
   startable: TaskList
 }
 
@@ -125,7 +125,7 @@ export interface SidebarTasks {
   idle: TaskList
 }
 
-/** The sidebar wraps and cuts to its width; this only bounds what crosses the RPC. */
+/** The sidebar wraps and cuts to its width; this only bounds what crosses the RPC, which carries every name. */
 const clean = (text: string) => truncate(text.replace(/\s+/g, " ").trim(), 120)
 const truncate = (text: string, max: number) => text.length > max ? text.slice(0, max - 1) + "…" : text
 const name = (task: TaskLike) => clean(task.description)
@@ -141,7 +141,7 @@ export const links = (task: TaskLike) => task.opencode?.split(/\s+/).filter(Bool
  */
 export function sidebarSummary(
   reports: Pick<Reports, "startable" | "agents"> & Partial<Pick<Reports, "idle">>, now: number, timeZone: string,
-  sessions: ReadonlyMap<string, LinkedSession> = new Map(), top = 2,
+  sessions: ReadonlyMap<string, LinkedSession> = new Map(),
 ): SidebarTasks {
   const fresh = freshStartable(reports.startable, now, workHours(now, timeZone))
   const startable = [...fresh, ...reports.startable.filter((task) => !fresh.includes(task))]
@@ -159,17 +159,14 @@ export function sidebarSummary(
     if (!known) live.set(link, { title: clean(sessions.get(link)?.title || task.description), group: group(task) })
     else if (groups.indexOf(group(task)) < groups.indexOf(known.group)) known.group = group(task)
   }
-  // A "+1 more" line takes the room of the name it stands for.
-  const list = (names: string[]): TaskList =>
-    ({ count: names.length, names: names.slice(0, names.length === top + 1 ? top + 1 : top) })
   return {
     groups: groups.map((each) => ({
       group: each,
-      inFlight: list([...live.values()].filter((item) => item.group === each).map((item) => item.title)),
-      paused: paused.filter((task) => group(task) === each).length,
-      startable: list(startable.filter((task) => group(task) === each).map(name)),
+      inFlight: [...live.values()].filter((item) => item.group === each).map((item) => item.title),
+      paused: paused.filter((task) => group(task) === each).map(name),
+      startable: startable.filter((task) => group(task) === each).map(name),
     })),
-    idle: list((reports.idle ?? []).map(name)),
+    idle: (reports.idle ?? []).map(name),
   }
 }
 

@@ -436,7 +436,8 @@ in
         # and lists and prunes work worktrees, which open tasks keep (pilot/worktrees.ts).
         # Its TUI half adds a Tasks section to the session sidebar, grouped as work, conf and
         # the rest: sessions in flight (open in a TUI or running), tasks paused (their sessions
-        # closed and idle) and startable tasks, refreshed each poll (pilot/tui.ts).
+        # closed and idle) and startable tasks, refreshed each poll (pilot/tui.ts). Each group
+        # folds to its header, and each list's preview of a few names expands to all of them.
         # Calls switch to `model`: replies are spoken, so latency
         # matters. On 2026-11-23 Sol took ~3.6s a short turn and Sol Fast ~2.5s, but Fast uses
         # twice the ChatGPT plan allowance; turns are short, so standard speed costs little time.

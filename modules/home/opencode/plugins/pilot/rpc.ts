@@ -7,15 +7,7 @@ export interface Tasks {
   summary?: SidebarTasks
 }
 
-const list = {
-  type: "object",
-  properties: {
-    count: { type: "integer" },
-    names: { type: "array", items: { type: "string" } },
-  },
-  required: ["count", "names"],
-  additionalProperties: false,
-} as const
+const list = { type: "array", items: { type: "string" } } as const
 const tasks = {
   type: "object",
   properties: {
@@ -26,7 +18,7 @@ const tasks = {
           type: "array",
           items: {
             type: "object",
-            properties: { group: { type: "string" }, inFlight: list, paused: { type: "integer" }, startable: list },
+            properties: { group: { type: "string" }, inFlight: list, paused: list, startable: list },
             required: ["group", "inFlight", "paused", "startable"],
             additionalProperties: false,
           },

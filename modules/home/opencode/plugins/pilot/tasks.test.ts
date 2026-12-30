@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { group, parseTime, sidebarSummary, taskSummary, workHours, wrapName } from "./tasks.ts"
+import { group, parseTime, preview, sidebarSummary, taskSummary, workHours, wrapName } from "./tasks.ts"
 
 const zone = "America/New_York"
 // Tuesday 2026-12-01, 15:00 in New York.
@@ -49,7 +49,7 @@ test("the sidebar groups tasks as work, conf or other, with +@work winning over 
   assert.equal(group({ description: "e" }), "other")
 })
 
-test("the sidebar lists each group's in-flight and fresh startable tasks, counting them all", () => {
+test("the sidebar lists each group's in-flight tasks and its startable ones, fresh first", () => {
   const reports = {
     startable: [
       { description: "Move Steam", project: "WorkCenter", urgency: 15, entry: "20261116T000000Z" },
@@ -72,19 +72,19 @@ test("the sidebar lists each group's in-flight and fresh startable tasks, counti
     groups: [
       {
         group: "work",
-        inFlight: { count: 4, names: ["BRD-215", "BRD-209"] },
-        paused: 0,
-        startable: { count: 4, names: ["BRD-210", "BRD-204: Log the probe header"] },
+        inFlight: ["BRD-215", "BRD-209", "BRD-206", "BRD-207"],
+        paused: [],
+        startable: ["BRD-210", "BRD-204: Log the probe header", "BRD-211", "old PR"],
       },
       {
         group: "conf",
-        inFlight: { count: 2, names: ["durin resets", "sidebar"] },
-        paused: 0,
-        startable: { count: 1, names: ["flake: lock URLs"] },
+        inFlight: ["durin resets", "sidebar"],
+        paused: [],
+        startable: ["flake: lock URLs"],
       },
-      { group: "other", inFlight: { count: 0, names: [] }, paused: 0, startable: { count: 1, names: ["Move Steam"] } },
+      { group: "other", inFlight: [], paused: [], startable: ["Move Steam"] },
     ],
-    idle: { count: 0, names: [] },
+    idle: [],
   })
 })
 
@@ -96,23 +96,15 @@ test("the sidebar lists Brian's own tasks for while agents work, in the report's
     { description: "fold laundry", urgency: 1 },
   ]
   assert.deepEqual(sidebarSummary({ startable: [], agents: [], idle }, tuesday, zone).idle,
-    { count: 4, names: ["mail back wedding thank yous", "shred junk mail"] })
-  assert.deepEqual(sidebarSummary({ startable: [], agents: [], idle: idle.slice(0, 3) }, tuesday, zone).idle,
-    { count: 3, names: ["mail back wedding thank yous", "shred junk mail", "water plants"] })
+    ["mail back wedding thank yous", "shred junk mail", "water plants", "fold laundry"])
 })
 
-test("the sidebar names the last task instead of saying one more, an older one if it must", () => {
-  const reports = {
-    startable: [
-      { description: "old", tags: ["@work"], urgency: 20, entry: "20260101T000000Z" },
-      { description: "low", tags: ["@work"], urgency: 1, entry: "20261201T000000Z" },
-      { description: "high", tags: ["@work"], urgency: 9, entry: "20261201T000000Z" },
-    ],
-    agents: [{ description: "a", project: "conf" }, { description: "b", project: "conf" }, { description: "c", project: "conf" }],
-  }
-  const [work, conf] = sidebarSummary(reports, tuesday, zone).groups
-  assert.deepEqual(work?.startable, { count: 3, names: ["high", "low", "old"] })
-  assert.deepEqual(conf?.inFlight, { count: 3, names: ["a", "b", "c"] })
+test("a list previews its first two names, or all three instead of saying one more", () => {
+  assert.deepEqual(preview([]), [])
+  assert.deepEqual(preview(["a", "b"]), ["a", "b"])
+  assert.deepEqual(preview(["a", "b", "c"]), ["a", "b", "c"])
+  assert.deepEqual(preview(["a", "b", "c", "d"]), ["a", "b"])
+  assert.deepEqual(preview(["a", "b", "c", "d"], 3), ["a", "b", "c", "d"])
 })
 
 test("in flight counts live sessions by title; tasks whose sessions are all closed and idle are paused", () => {
@@ -137,13 +129,14 @@ test("in flight counts live sessions by title; tasks whose sessions are all clos
     ["durin:gone", { live: false }],
     ["durin:sidebar", { live: true }],
   ])
-  const [work, conf] = sidebarSummary(reports, tuesday, zone, sessions, 5).groups
+  const [work, conf] = sidebarSummary(reports, tuesday, zone, sessions).groups
   // The sidebar session holds a work task too, so it counts as work, named by its first task.
-  assert.deepEqual(work?.inFlight, { count: 3, names: ["BRD-223: Vercel connector", "BRD-215: Find a way", "sidebar"] })
-  assert.equal(work?.paused, 2)
+  assert.deepEqual(work?.inFlight, ["BRD-223: Vercel connector", "BRD-215: Find a way", "sidebar"])
+  // Paused tasks go by their own descriptions, in the report's order: a closed session's title may be stale or gone.
+  assert.deepEqual(work?.paused, ["Post-quantum", "Bot verification"])
   // Another host's session is taken as live: only a known closed one pauses.
-  assert.deepEqual(conf?.inFlight, { count: 1, names: ["durin resets"] })
-  assert.equal(conf?.paused, 0)
+  assert.deepEqual(conf?.inFlight, ["durin resets"])
+  assert.deepEqual(conf?.paused, [])
 })
 
 test("sidebar names wrap at words onto two lines, the second cut at its end", () => {

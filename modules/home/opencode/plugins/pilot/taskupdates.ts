@@ -108,7 +108,7 @@ interface Sidebar {
   summary?: SidebarTasks
   emitters: Set<(summary: SidebarTasks) => void>
 }
-const sidebarKey = "__confOpenCodeTaskSidebar4"
+const sidebarKey = "__confOpenCodeTaskSidebar5"
 const sidebarHost = globalThis as typeof globalThis & { [sidebarKey]?: Sidebar }
 
 export function sidebar(): Sidebar {
