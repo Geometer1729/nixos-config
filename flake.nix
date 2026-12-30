@@ -79,7 +79,10 @@
     opencode-mobile-notifications-npm.flake = false;
     opencode-vim-plugin-npm.url = "tarball+https://registry.npmjs.org/@leohenon/opencode-vim-plugin/-/opencode-vim-plugin-0.2.0.tgz"; # npm: latest
     opencode-vim-plugin-npm.flake = false;
-    kokoro.url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2";
+    # Kokoro 1.0 for sherpa-onnx from its Hugging Face mirror, locked by commit: the
+    # GitHub release asset (tts-models/kokoro-multi-lang-v1_0.tar.bz2) is re-uploaded
+    # under the same URL, which a lock can't fetch again once it moves.
+    kokoro.url = "git+https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0?ref=main&lfs=1";
     kokoro.flake = false;
     claude-icon.url = "file+https://uxwing.com/wp-content/themes/uxwing/download/brands-and-social-media/claude-ai-icon.svg";
     claude-icon.flake = false;

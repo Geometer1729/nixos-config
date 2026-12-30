@@ -327,14 +327,20 @@
     "kokoro": {
       "flake": false,
       "locked": {
-        "lastModified": 1793005659,
-        "narHash": "sha256-HKrjB25Dqlu7p000Js6S6+y32h/dDEjn7vQqWnCU74E=",
-        "type": "tarball",
-        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2"
+        "lastModified": 1798295647,
+        "lfs": true,
+        "narHash": "sha256-v4HX/JnbxnVFZYmW66T8Oxk8kWMSwRkxWey2fLTihfs=",
+        "ref": "main",
+        "rev": "8da34122463e59320677a45b8b86ff182ba07c82",
+        "revCount": 12,
+        "type": "git",
+        "url": "https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0"
       },
       "original": {
-        "type": "tarball",
-        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2"
+        "lfs": true,
+        "ref": "main",
+        "type": "git",
+        "url": "https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0"
       }
     },
     "linearis": {
