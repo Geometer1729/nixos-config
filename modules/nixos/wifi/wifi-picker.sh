@@ -38,19 +38,7 @@ for _ in {1..15}; do
   fi
 done
 
-# --track blocks input while a reload runs, so scan outside fzf and only reload cached results.
-fzf_dir=$(mktemp -d)
-socket=$fzf_dir/fzf.sock
-(
-  while sleep 1; do
-    wpa scan >/dev/null || true
-    sleep 4
-    curl -s --unix-socket "$socket" -X POST http://localhost \
-      -d "reload-sync(${0@Q} --list)" >/dev/null || true
-  done
-) &
-refresher=$!
-
+# ctrl-r rescans and reloads; reload runs in the background, so typing isn't blocked.
 selection=$(
   list_networks \
     | fzf \
@@ -59,12 +47,10 @@ selection=$(
         --id-nth=5 \
         --track \
         --with-shell="$BASH -c" \
-        --listen-unsafe="$socket" \
-        --header='SSID | signal | security (rescans every 5s)' \
+        --bind="ctrl-r:reload(wpa_cli -i ${interface@Q} scan >/dev/null; sleep 4; ${0@Q} --list)" \
+        --header='SSID | signal | security (ctrl-r: rescan)' \
         --prompt='Wi-Fi> '
 ) || selection=
-kill "$refresher" 2>/dev/null || true
-rm -rf "$fzf_dir"
 [[ -n "$selection" ]] || exit 0
 
 # wpa_cli prints SSIDs escaped (\xNN, \", \\, \e, \n, \r, \t); printf %b decodes all but \".

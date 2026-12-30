@@ -5,7 +5,6 @@ let
     name = "wifi-picker";
     runtimeInputs = with pkgs; [
       coreutils
-      curl
       fzf
       gawk
       gnugrep
@@ -83,6 +82,8 @@ in
     environment.systemPackages = with pkgs;
       [
         wpa_supplicant
+        # Kept on purpose as the fallback for when wifi-picker breaks: without
+        # a working picker the laptop is stuck until it reaches a known network.
         wpa_supplicant_gui
         wifiPicker
       ];
